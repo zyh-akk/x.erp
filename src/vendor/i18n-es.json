@@ -17978,5 +17978,8 @@
   "请选择已记账的普通凭证": "Seleccione un asiento manual contabilizado",
   "维护凭证模板": "Gestionar plantillas de asientos",
   "导出部门映射": "Exportar asignaciones de departamento",
-  "成本分摊": "Reparto de costes"
+  "成本分摊": "Reparto de costes",
+  "往来账龄": "Antigüedad de saldos",
+  "没有匹配的收付款": "Sin pago coincidente",
+  "撤销核销": "Revertir conciliación"
 }

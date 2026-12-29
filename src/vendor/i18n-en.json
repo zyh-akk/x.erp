@@ -17978,5 +17978,8 @@
   "请选择已记账的普通凭证": "Choose a posted manual journal",
   "维护凭证模板": "Manage journal templates",
   "导出部门映射": "Export department mapping",
-  "成本分摊": "Cost allocation"
+  "成本分摊": "Cost allocation",
+  "往来账龄": "AR/AP aging",
+  "没有匹配的收付款": "No matching payment",
+  "撤销核销": "Reverse settlement"
 }

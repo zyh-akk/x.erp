@@ -1,0 +1,32 @@
+name: Enterprise Node regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/enterprise-regression.yml"
+      - "src/**"
+      - "tests/**"
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'zyh-akk/x.erp'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test temporary ledgers with historical revisions
+        env:
+          TZ: Asia/Shanghai
+          XERP_STATS_URL: ''
+          XERP_FEEDBACK_URL: ''
+        run: |
+          export XERP_JAVA_HOME="$JAVA_HOME"
+          node --test --test-concurrency=3 --test-timeout=180000 tests/*.test.mjs

@@ -31,6 +31,7 @@ exports.createAccounting = function(d) {
   const subjects=id=>list('glSubjects').filter(s=>s.bookId===id);
   function date(v){if(!isDate(v)||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)fail('日期不正确');return v;}
   if(process.env.XERP_GL_PROJECTION==='1')require('./ledger-projection').register(d,bookOf,perm,date);
+  const protectSettlement=require('./open-items').register(d,bookOf,perm,date,periodFor);
   const centers=require('./cost-centers').register(d,bookOf,perm);
   function linesOf(book,raw,mode='write'){
     if(!Array.isArray(raw)||raw.length<2||raw.length>1000)fail('凭证需 2～1000 条分录');
@@ -50,7 +51,7 @@ exports.createAccounting = function(d) {
       for(const key of subject.requiredAux||[])if(!aux[key])fail('科目 '+subject.code+' 缺少辅助核算 '+key);
       for(const [key,col] of [['customerId','customers'],['supplierId','suppliers'],['projectId','projects'],['warehouseId','warehouses'],['accountId','accounts']])if(aux[key]&&!get(col,aux[key]))fail('辅助核算对象不存在：'+key);
       if(x.cashActivity&&!activities.includes(x.cashActivity))fail('现金流活动分类无效');
-      return {id:uid(),...(x.cashActivity?{cashActivity:x.cashActivity}:{}),subjectCode:subject.code,subjectName:subject.name,debitCents:debit,creditCents:credit,summary:str(x.summary,200),aux};
+      return {id:uid(),...(x.dueDate?{dueDate:date(x.dueDate)}:{}),...(x.cashActivity?{cashActivity:x.cashActivity}:{}),subjectCode:subject.code,subjectName:subject.name,debitCents:debit,creditCents:credit,summary:str(x.summary,200),aux};
     });
     const dr=out.reduce((a,x)=>a+BigInt(x.debitCents),0n),cr=out.reduce((a,x)=>a+BigInt(x.creditCents),0n);if(dr!==cr||dr>BigInt(Number.MAX_SAFE_INTEGER))fail('凭证借贷不平衡或金额超限');return out;
   }
@@ -76,6 +77,8 @@ exports.createAccounting = function(d) {
   }),{perm:perm('edit')});
   route('PUT','/api/accounting/books/:id',ctx=>request(ctx,'gl-book-edit:'+ctx.params.id,()=>{
     const book=bookOf(ctx.params.id),b=ctx.body;checkVersion(book,b);
+    if(['payable','receivable'].some(k=>b.rules?.[k]!==undefined&&b.rules[k]!==book.rules[k])&&
+      list('glSettlements').some(e=>e.bookId===book.id))fail('Settlement accounts in use',409);
     for(const k of ['rules','categoryMap','accountMap'])if(b[k]!=null){if(typeof b[k]!=='object'||Array.isArray(b[k]))fail('映射格式不正确');const next={...book[k]};for(const [id,code]of Object.entries(b[k])){if(k==='accountMap'&&(code===null||code===''))delete next[id];else next[id]=code;}for(const code of Object.values(next))if(!subjects(book.id).some(s=>s.code===code&&s.enabled))fail('映射科目不存在');book[k]=next;}
     if(b.name)book.name=str(b.name,80);if(b.legacyPolicy)book.legacyPolicy=b.legacyPolicy==='grossAsNet'?'grossAsNet':'review';if(b.independentReview!=null)book.independentReview=!!b.independentReview;
     book.version++;put('glBooks',book);audit(ctx,'修改账簿规则',book.code);return book;
@@ -180,6 +183,7 @@ exports.createAccounting = function(d) {
   route('POST','/api/accounting/vouchers/:id/actions/:action',ctx=>request(ctx,'gl-voucher-action:'+ctx.params.id+':'+ctx.params.action,()=>{
     const v=get('glVouchers',ctx.params.id)||fail('凭证不存在',404),book=bookOf(v.bookId),b=ctx.body,a=ctx.params.action;checkVersion(v,b);
     const addTrail=(action,note='')=>{v.auditTrail=[...(v.auditTrail||[]),{action,by:ctx.user.name,byId:ctx.user.id,at:new Date().toISOString(),...(note?{note}:{}) }].slice(-50);};
+    if(a==='reverse'||a==='unpost')protectSettlement(book,v,a);
     if(a==='reverse'){
       if(v.status!=='posted'||v.reversedBy)fail('只能冲回尚未冲回的已记账凭证');if(!str(b.reason,500))fail('请填写冲回原因');
       const r=makeVoucher(ctx,book,{date:b.date||today(),originalDate:v.date,kind:'reversal',reversesId:v.id,sourceKey:v.sourceKey,sourceEventId:v.sourceEventId,summary:str(b.reason,200),adjust:true,lines:v.lines.map(l=>({...l,debitCents:l.creditCents,creditCents:l.debitCents}))});v.reversedBy=r.id;addTrail('reverse',str(b.reason,120));v.version++;put('glVouchers',v);return r;

@@ -56,3 +56,8 @@ fcf9be87 的 [GitHub Actions 52571967529](https://github.com/zyh-akk/x.erp/actio
 ## D04 百万行增量
 
 node --test tests/enterprise-{projection,durability,export-boundaries}.test.mjs 5/5。node tools/ledger-benchmark.mjs --large 在临时 SQLite 完成 1000000 行 2000 批回填，17978.373 ms。100 行游标页 p50/p95/p99 为 0.556/1.533/2.689 ms，峰值 RSS 153952 KiB，主动设置写竞争 40 ms 超时实测 42.428 ms，借贷各 50000000 分。合成同日数据，不代表真实生产吞吐。
+
+## A01 远程证据与 A02 初次验证
+
+eea2829e 浏览器 52620181243、Docker 52620181254 成功。浏览器以 Chromium 158 真实创建两个中心、检查两个分摊输入框，完成关账、下载、恢复、重登录、核实借贷和中心数量。未在浏览器实际保存分摊。dd633930 为 D04 百万行提交。
+A02 增量执行 node --test --test-concurrency=4 tests/{enterprise-*,audit-v2182-workflows,i18n-*,docker-package,gap-accounting*}.test.mjs。首次编辑测试夹具将行摘要误作到期日，修改选择器并断言到期日保留后 73/73。应收、应付各一套临时公司 API 用例，测试日期账龄、异人阻断、超额、只读、双用户竞争只成功一次、核销后禁止直接冲回、撤销去重、备份恢复和缺表保护。账龄基于已过账分录和账簿币种，无到期日回退凭证日。仅提供手工分配；业务自动关联与银行调节仍待实现。

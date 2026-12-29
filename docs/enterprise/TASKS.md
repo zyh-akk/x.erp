@@ -11,7 +11,7 @@
 |业务5|24|税价 · 保留金额核心，明确折扣、运费、退货和尾差顺序。税额计算、发票登记、税局接口分别验收|待定位|待建|待验|
 |业务6|25|报表 · 改造分类与行次映射，支持来源下钻、上期数、累计数、版本锁定和未分类告警|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|部分，上期与累计仍待验|
 |业务7|26|结账 · 独立设计期间锁和损益结转。避免结转凭证把经营利润冲成零|待定位|待建|待验|
-|业务8|27|收付核销 · 增加开放项及分配流水。核销后可逆、按截止日重算账龄，与总账逐客户对平|待定位|待建|待验|
+|业务8|27|收付核销 · 增加开放项及分配流水。核销后可逆、按截止日重算账龄，与总账逐客户对平|src/open-items.js|enterprise-open-items.test.mjs|部分|
 |业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|待定位|待建|待验|
 |业务10|29|固定资产 · 补按资产逐期计划、变动、处置损益、减值和追溯。折旧起算政策由财务确定|待定位|待建|待验|
 |业务11|30|外币 · 先冻结历史汇率，补汇兑损益和重估。未支持币种必须提示并阻断自动过账|待定位|待建|待验|
@@ -39,7 +39,7 @@
 |约束95|95|posting_event / outbox / source_type、source_id、revision、event_id、sequence、payload_hash、payload。来源与版本唯一，按事件和消费者去重，保留撤销标记|待定位|待建|待验|
 |约束96|96|gl_entry_projection / book_id、voucher_id、posting_revision、line_id 唯一，另存 period_id、date、subject_id、debit_minor、credit_minor、currency、aux、source_line、状态。索引 (book_id,subject_id,date,sequence) 和来源键。只投影有效过账，反记账后旧版失效，冲回按独立凭证计|待定位|待建|待验|
 |约束97|97|report_rule / cash_allocation / 账簿、模板版本、有效期、科目、行次、符号、现金流项目、优先级。同一基础分类不得重叠。混合凭证按行分配，分配总额须对平，内部转账剔除|待定位|待建|待验|
-|约束98|98|open_item / settlement_allocation / 往来、原单行、到期日、币种、原值；收付款行、被核销行、分配额、反向引用。并发更新须校验未清余额，禁止跨公司冲销|待定位|待建|待验|
+|约束98|98|open_item / settlement_allocation / 往来、原单行、到期日、币种、原值；收付款行、被核销行、分配额、反向引用。并发更新须校验未清余额，禁止跨公司冲销|src/open-items.js|enterprise-open-items.test.mjs|部分|
 |约束99|99|stock_entry_projection / 物料、仓、批次、来源行、方向、数量、价值差、过账顺序、成本层引用。索引 (item,warehouse,posting_time,sequence)，同一来源动作不可重复|待定位|待建|待验|
 |约束100|100|asset_schedule / asset_event / 资产、账簿、期间、方案版本、期初净值、折旧、残值、处置、凭证行。每个有效期间只允许一份有效计提|待定位|待建|待验|
 |约束101|101|bom_revision / bom_component / demand_supply_link / 版本、生效区间、子件版本、耗量、单位、损耗、工序。需求行与计划供应行多对多，保留运行批次与输入指纹|待定位|待建|待验|
@@ -78,7 +78,7 @@
 |D04|120|查询分页、导出、备份演练、压测|src/ledger-projection.js|tools/ledger-benchmark.mjs|已测 100 万行游标，单次导出见 enterprise-projection.test.mjs，异步待验|
 |S3|121|连续两期及一次跨年模拟对账，期初期末衔接。每个差额都有原单、科目、责任人和处理结果|待定位|待建|待验|
 |A01|121|成本中心、分配、凭证模板|src/cost-centers.js、src/index.html|tests/enterprise-centers.test.mjs|接口通过，UI 专项待验|
-|A02|121|往来开放项、账龄、银行调节|待定位|待建|待验|
+|A02|121|往来开放项、账龄、银行调节|src/open-items.js、src/index.html|enterprise-open-items.test.mjs|手工核销 API 通过，银行调节待验|
 |A03|121|资产计划和处置|src/server.js|tests/enterprise-cases.test.mjs|直线折旧部分通过，处置凭证待验|
 |A04|121|年结、损益结转、预算|待定位|待建|待验|
 |A05|121|外币重估按需启用|待定位|待建|待验|
@@ -126,4 +126,4 @@
 |K17|聊天|月结年结|accounting.js|enterprise-close|跨年待验|
 |K18|聊天|异常恢复|ledger-projection.js|enterprise-recovery、enterprise-durability|部分|
 |K19|聊天|历史迁移|server.js|b03-legacy-multiline-migration|部分|
-|K20|聊天|多用户并发|gap-features.js|enterprise-projection 单用户并发|多用户待验|
+|K20|聊天|多用户并发|gap-features.js|enterprise-open-items.test.mjs|应收应付双用户抢核销通过，其他待验|

@@ -109,6 +109,39 @@ def run(base, api_only):
         assert report['debitCents']==report['creditCents']==12345
         books=page.evaluate("()=>api('GET','/api/accounting/books')")
         assert len(next(x for x in books if x['id']==b['id'])['costCenters'])==2
+        # A second, open period in the restored test company only.
+        root='/api/accounting/books/'+b['id']
+        def write(url,**fields):
+            fields['idempotencyKey']=str(uuid.uuid4())
+            return page.evaluate("([url,fields])=>api('POST',url,fields)",[url,fields])
+        write(periods,start='2025-02-01',end='2025-02-28')
+        subject=write(root+'/subjects',code='6501',name='历史待分类')
+        posted=write(root+'/vouchers',date='2025-02-02',lines=[
+            dict(subjectCode='6501',debitCents=500),dict(subjectCode='1002',creditCents=500)])
+        for action in ('approve','post'):
+            posted=write('/api/accounting/vouchers/'+posted['id']+'/actions/'+action,version=posted['version'])
+        page.evaluate("go('accounting')")
+        edit=page.locator('[data-gl-subject-edit="'+subject['id']+'"]')
+        edit.wait_for(state='attached')
+        edit.evaluate("el=>el.closest('details').open=true")
+        edit.click()
+        page.select_option('#mform [name=reportClass]','expense',force=True)
+        page.click('#mOk')
+        with page.expect_download() as difference:
+            page.click('#glDiff')
+        with open(difference.value.path(),encoding='utf-8') as f:
+            diff=json.load(f)
+        assert diff['voucherIds']==[posted['id']]
+        assert diff['before']['balanceDifferenceCents']==-500 and diff['after']['balanceDifferenceCents']==0
+        with page.expect_response(lambda r:r.request.method=='PUT' and r.url.endswith('/'+subject['id'])) as accepted:
+            page.click('#glAccept')
+        assert accepted.value.ok and accepted.value.json()['reportClass']=='expense'
+        page.wait_for_selector('#mask.show',state='hidden')
+        page.click('#glOpenItems')
+        page.fill('#mform [name=asOf]','2025-02-28')
+        page.click('#mOk')
+        page.wait_for_selector('#agingJson')
+        print('PASS: historical account diff, confirmation and aging dialog')
         assert not errors, errors
         browser.close()
         print('PASS: login, production, MES, posted opening, close, archive download, restore, re-login and control totals')
