@@ -8,3 +8,7 @@
 - 关闭环境开关并重启回到既有查询，持久触发器仍继续维护派生行。物理撤销需先停写、做一致性备份并验证可恢复，移除 gl_project_insert、gl_project_update、gl_project_delete 触发器、gl_entry_source 视图、gl_entry_projection 表和对应版本记录。不要删除 docs 或用旧快照覆盖新增业务。
 
 同一开关启用本地总账事件队列。erp_enqueue 和 erp_clear_event 维护 erp_outbox，消费者按顺序更新 erp_source_head 和 erp_consumed。失败退避，阻塞后续事件。管理员 GET /api/accounting/queue 查看队列，POST /api/accounting/queue/replay 带 eventId、idempotencyKey 重放。无跨服务投递。停用时同样保留持久触发器，物理撤销前需备份并处理未消费记录，再移除上述两个触发器、三张派生表和 erp_backfill。仅限测试副本，尚需大库验证。
+
+## 财务导出
+
+GET /api/accounting/books/:id/entries/export 需 finance 权限，gl.view 只允许分页查看。按 from、to、subjectCode 过滤，不接受 limit 和 offset。单次 SQLite 查询按日期、凭证、行序读取同一快照。返回 CSV 字符串、数据行数、SHA-256 及字符串格式的借贷分合计。字段采用双引号转义，公式前缀加单引号，导出行为写审计。超过 10000 行或数据行超过 8 MiB 返回 413，禁止静默截取。分段下载之间没有统一快照保证，大库异步导出及撤权受控的历史下载另行验收。

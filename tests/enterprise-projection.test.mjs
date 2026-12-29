@@ -68,3 +68,38 @@ test('D02/K09 • legacy backfill, 20 retries, conflicting key, failure rollback
   assert.equal((await read('')).items.length,4);
   assert.equal((await check()).ok,true);
 });
+
+test('D04 finance export is stable, range checked, escaped and re-authorized',async t=>{
+  const h=await start('server',{env:{XERP_GL_PROJECTION:'1'}});
+  t.after(()=>h.close());
+  await h.ok('PUT','/api/settings',{modules:['inventory','products','finance']});
+  const write=(url,data)=>h.ok('POST',url,{...data,idempotencyKey:randomUUID()});
+  const date='2025-02-01';
+  const book=await write('/api/accounting/books',{code:'exports',name:'导出',startDate:date,independentReview:false});
+  const root='/api/accounting/books/'+book.id;
+  await write(root+'/periods',{start:date,end:'2025-02-28'});
+  let v=await write(root+'/vouchers',{date,lines:[{subjectCode:'1001',debitCents:300},{subjectCode:'4001',creditCents:300}]});
+  for(const action of ['approve','post'])v=await write('/api/accounting/vouchers/'+v.id+'/actions/'+action,{version:v.version});
+  const url=root+'/entries/export';
+  const r=await h.ok('GET',url);
+  assert.equal(r.count,2);
+  assert.equal(r.debitMinor,'300');
+  assert.equal(r.creditMinor,'300');
+  const {createHash}=await import('node:crypto');
+  assert.equal(r.sha256,createHash('sha256').update(r.csv).digest('hex'));
+  assert.deepEqual(await h.ok('GET',url),r);
+  assert.equal((await h.ok('GET',url+'?subjectCode=1001')).creditMinor,'0');
+  assert.equal((await h.ok('GET',url+'?from=2025-02-02')).count,0);
+  for(const q of ['?limit=1','?from=2025-02-30','?from=2025-02-02&to=2025-02-01'])
+    assert.equal((await h.admin('GET',url+q)).status,400);
+  const role=await h.ok('POST','/api/roles',{name:'viewer',perms:['gl.view']});
+  const login={username:'viewer',password:'secret1234'};
+  await h.ok('POST','/api/users',{...login,name:'viewer',roleId:role.id});
+  const {token}=await h.ok('POST','/api/login',login,null);
+  assert.equal((await h.admin('GET',root+'/entries',undefined,token)).status,200);
+  assert.equal((await h.admin('GET',url,undefined,token)).status,403);
+  const db=new DatabaseSync(join(h.dir,'erp.db'));
+  try{db.prepare('UPDATE gl_entry_projection SET source_key=?').run(' =SUM(1,2)"');}
+  finally{db.close();}
+  assert.ok((await h.ok('GET',url)).csv.includes('"\' =SUM(1,2)"""'));
+});

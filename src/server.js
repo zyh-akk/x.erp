@@ -157,8 +157,6 @@ db.exec(`
 try { db.exec('ALTER TABLE users ADD COLUMN perms TEXT'); } catch (e) {}  // 细化权限（JSON 数组），NULL 表示旧账号：拥有全部业务权限
 let openApi = null, gap = null, businessExtras = null, ecommerceAnalytics = null;
 const S = {
-  list: db.prepare('SELECT data FROM docs WHERE col = ? ORDER BY rowid DESC'),
-  get: db.prepare('SELECT data FROM docs WHERE col = ? AND id = ?'),
   put: db.prepare('INSERT INTO docs (col, id, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (col, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at'),
   del: db.prepare('DELETE FROM docs WHERE col = ? AND id = ?'),
   noExists: db.prepare("SELECT 1 FROM docs WHERE col = ? AND json_extract(data, '$.no') = ?"),
@@ -175,8 +173,7 @@ const S = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ? AND disabled = 0'),
   adminCount: db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0")
 };
-const list = col => S.list.all(col).map(r => JSON.parse(r.data));
-const get = (col, id) => { const r = S.get.get(col, String(id)); return r ? JSON.parse(r.data) : null; };
+const {list, get, tx} = require('./ledger-store').createStore(db);
 const getParty = (col, id) => get(col, id) || (col === 'suppliers' ? get('customers', id) : null);
 const put = (col, obj, opts = null) => {
   if (!pmRestoring) {
@@ -222,12 +219,6 @@ const del = (col, id) => {
 };
 const getMeta = (k, d) => { const r = S.metaGet.get(k); return r ? JSON.parse(r.value) : d; };
 const setMeta = (k, v) => S.metaSet.run(k, JSON.stringify(v));
-function tx(fn) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
-}
-
 /* ================= 通用工具 ================= */
 const uid = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
 const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
@@ -9674,7 +9665,7 @@ function restore(ctx) {
     for (const c of LEGACY_OPT_COLS) if (!Array.isArray(src[c])) src[c] = [];
   }
   for (const k of COLS) {
-    if (!Array.isArray(src[k])) { if (S.list.all(k).length) fail('旧备份未覆盖当前数据：' + k); continue; }
+    if (!Array.isArray(src[k])) { if (db.prepare('SELECT 1 FROM docs WHERE col=? LIMIT 1').get(k)) fail('旧备份未覆盖当前数据：' + k); continue; }
     if (src[k].some(r => !r || typeof r !== 'object' || !r.id) || new Set(src[k].map(r => String(r.id))).size !== src[k].length) fail('备份记录缺失或重复：' + k);
   }
   // H09：FIFO 账套 schemaVersion>=2 必须带 costLayers；凡带 costLayers 均校验 ID 唯一、商品引用有效、数量单价非负

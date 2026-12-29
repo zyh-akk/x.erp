@@ -210,6 +210,42 @@ function register({db,tx,route,fail,audit,request},bookOf,perm,date){
     if(!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>500)fail('Invalid page');
     return entries(db,bookOf(ctx.params.id).id,{from,to,offset,limit,subject:q.get('subjectCode')});
   },{perm:perm('view')});
+  route('GET',root+'entries/export',ctx=>{
+    const q=ctx.query,bookId=bookOf(ctx.params.id).id;
+    const from=q.get('from')||'',to=q.get('to')||'',subject=q.get('subjectCode')||'';
+    if(from)date(from);
+    if(to)date(to);
+    if(from&&to&&from>to)fail('Invalid date range');
+    if(q.has('limit')||q.has('offset'))fail('Export requires an entire range');
+    // One ordered SQLite statement gives one snapshot, even with another WAL writer.
+    const filters=['book_id=?'],params=[bookId];
+    for(const [predicate,value] of [['posting_date>=?',from],['posting_date<=?',to],['subject_code=?',subject]]){
+      if(value){filters.push(predicate);params.push(value);}
+    }
+    const fields=['book_id','period_id','posting_date','voucher_id','voucher_no','revision','ordinal',
+      'line_id','source_key','currency','subject_code','debit_minor','credit_minor'];
+    const stmt=db.prepare('SELECT '+fields.join(',')+' FROM gl_entry_projection WHERE '+filters.join(' AND ')+
+      ' ORDER BY posting_date,voucher_id,ordinal LIMIT 10001');
+    const escape=value=>{
+      const text=String(value);
+      const prefix=/^\s*[=+@-]|^[\t\r\n]/u.test(text)?"'":'';
+      return '"'+prefix+text.replaceAll('"','""')+'"';
+    };
+    const rows=[fields.join(',')];
+    let bytes=0,debit=0n,credit=0n;
+    for(const row of stmt.iterate(...params)){
+      const line=fields.map(k=>escape(row[k])).join(',');
+      bytes+=Buffer.byteLength(line)+2;
+      if(rows.length>10000||bytes>8*1024*1024)fail('Narrow the export range',413);
+      debit+=BigInt(row.debit_minor);
+      credit+=BigInt(row.credit_minor);
+      rows.push(line);
+    }
+    const csv=rows.join('\r\n')+'\r\n';
+    const sha256=createHash('sha256').update(csv).digest('hex');
+    audit(ctx,'GL export',JSON.stringify({bookId,from,to,subject,count:rows.length-1,sha256}));
+    return {bookId,from,to,subject,count:rows.length-1,debitMinor:String(debit),creditMinor:String(credit),sha256,csv};
+  },{perm:'finance'});
   route('GET',root+'projection/check',ctx=>verify(db,bookOf(ctx.params.id).id),{admin:true});
   route('POST',root+'projection/rebuild',ctx=>request(ctx,'gl-rebuild:'+ctx.params.id,()=>{
     const book=bookOf(ctx.params.id);

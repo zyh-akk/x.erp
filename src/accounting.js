@@ -448,15 +448,22 @@ exports.createAccounting = function(d) {
     if(p.status!=='open')fail('期间已关闭',409);
     return precheck(p,bookOf(p.bookId));
   },{perm:perm('view')});
-  route('POST','/api/accounting/periods/:id/close',ctx=>request(ctx,'gl-close:'+ctx.params.id,()=>{
-    const p=get('glPeriods',ctx.params.id)||fail('期间不存在',404),book=bookOf(p.bookId);checkVersion(p,ctx.body);if(p.status!=='open')fail('期间已关闭');
-    const check=precheck(p,book);
-    if(check.blockingIssues.length)fail(check.blockingIssues[0].hint,409,{blockingIssues:check.blockingIssues});
-    if(ctx.body.sourceWatermark!==undefined&&ctx.body.sourceWatermark!==check.sourceWatermark)
-      fail('预检后账簿已变化，请重新核对',409,{code:'STALE_PRECHECK'});
-    p.closing=check;
-    p.status='closed';p.version++;p.closedBy=ctx.user.id;p.closedAt=new Date().toISOString();put('glPeriods',p);audit(ctx,'期间结账',book.code+' '+p.end);return p;
-  }),{perm:perm('close')});
+  route('POST','/api/accounting/periods/:id/close',ctx=>{
+    const mayRead=ctx.user.role==='admin'||ctx.perms.has('finance')||ctx.perms.has('gl.view');
+    const result=request(ctx,'gl-close:'+ctx.params.id,()=>{
+      const p=get('glPeriods',ctx.params.id)||fail('期间不存在',404),book=bookOf(p.bookId);checkVersion(p,ctx.body);if(p.status!=='open')fail('期间已关闭');
+      const check=precheck(p,book);
+      if(check.blockingIssues.length)fail(check.blockingIssues[0].hint,409,{blockingIssues:mayRead?check.blockingIssues:check.blockingIssues.map(({code})=>({code}))});
+      if(ctx.body.sourceWatermark!==undefined&&ctx.body.sourceWatermark!==check.sourceWatermark)
+        fail('预检后账簿已变化，请重新核对',409,{code:'STALE_PRECHECK'});
+      p.closing=check;
+      p.status='closed';p.version++;p.closedBy=ctx.user.id;p.closedAt=new Date().toISOString();put('glPeriods',p);audit(ctx,'期间结账',book.code+' '+p.end);return p;
+    });
+    // Resolve against current rights even when request() returned a cached result.
+    if(mayRead)return result;
+    const {id,bookId,start,end,status,version}=result;
+    return {id,bookId,start,end,status,version};
+  },{perm:perm('close')});
   route('POST','/api/accounting/periods/:id/unclose',ctx=>request(ctx,'gl-unclose:'+ctx.params.id,()=>{
     if(ctx.user.role!=='admin')fail('反结账仅限管理员操作',403);
     const p=get('glPeriods',ctx.params.id)||fail('期间不存在',404),book=bookOf(p.bookId);checkVersion(p,ctx.body);

@@ -92,3 +92,17 @@ test('cash flow line override, internal transfer and stale closing race',async t
     lines:[{subjectCode:'1002',debitCents:1},{subjectCode:'6001',creditCents:1}]}))]);
   assert.deepEqual([a.status,b.status].sort(),[200,409]);
 });
+test('F05 close-only operator receives status without reporting data on initial call or retry',async t=>{
+  const {h,path,key}=await setup(t);
+  const role=await h.ok('POST','/api/roles',{name:'closer',perms:['gl.close']});
+  const login={username:'closer',password:'secret1234'};
+  await h.ok('POST','/api/users',{...login,name:'closer',roleId:role.id});
+  const {token}=await h.ok('POST','/api/login',login,null);
+  assert.equal((await h.admin('GET',path+'/precheck',undefined,token)).status,403);
+  const body=key({version:1});
+  for(let i=0;i<2;i++){
+    const p=await h.ok('POST',path+'/close',body,token);
+    assert.equal(p.status,'closed');
+    assert.equal('closing' in p,false);
+  }
+});
