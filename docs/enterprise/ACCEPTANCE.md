@@ -15,3 +15,6 @@
 |S2 D02/K09|XERP_GL_PROJECTION=1 node --test --test-concurrency=3 tests/{enterprise-*,docker-package,gap-accounting*,audit-v2182-accounting,feedback-batch6,audit-v2182-workflows,mes-work-report-175,production,i18n-*}.test.mjs|101/101 通过|含历史回填、同键 20 并发、异参冲突、第二行中断回滚、重试、重建、反记账、备份还原、重启及读路径切回。另跑原探针 3/3 通过|
 |运费与既有故障复测|采购及关联财务 27 项，另跑原生、页面、网络与业务子集 177 项|27/27，177/177|两轮重叠。显式正运费总额按分与各行核对，零值兼容旧版自动求和。抹零测试先拒绝非法部分减免，再模拟旧账样本验证批付余额。盘点固定测试业务日，采购交期随测试日期。|
 |环境限制|Java 21 jdk.compiler 模块，IPv6 实际环回套接字|原生 Java 编译运行通过，回环可用|沙箱不允许枚举网卡，未执行局域网地址连通性断言。图片下载使用专用离线测试传输器和模拟网卡，生产地址校验保持不变。|
+|历史版本迁移|node --test tests/b03-legacy-multiline-migration.test.mjs tests/codex-rem-1p1-2p2-20261228.test.mjs|5/5 通过，无跳过|从 595b6d2、32a07fc、fb47dc6 实际源码创建临时 SQLite 库，停服后由当前版本启动。涵盖关联回填、同键异参、组合商品退货。|
+
+历史用例优先调用 git archive。历史缺失时从目标仓库按 tests/helpers/legacy-hashes.json 中的完整 SHA 取出列明的 src 文件，放到 XERP_LEGACY_ROOT/<完整 SHA>/src 下。校验器只复制清单中 SHA-256 匹配的文件到一次性目录。此次实际下载了 44 个文件并在写清单前逐一核对 Git blob SHA。不要把测试库带入生产。

@@ -1,9 +1,10 @@
+import {hasSource,extractCommitSrc} from './helpers/legacy-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -56,7 +57,7 @@ async function bootServer(serverPath, dataDir, extraEnv = {}) {
 }
 
 test('B-03 legacy migration: true fb47dc6 v3.1.0 multi-line bundle partial return upgraded in-place blocks duplicate B1 and allows B2', async t => {
-  const hasFb = spawnSync('git', ['cat-file', '-e', 'fb47dc6:src/server.js'], { cwd: rootDir }).status === 0;
+  const hasFb = hasSource('fb47dc6');
   if (!hasFb) {
     t.skip('git commit fb47dc6 not present in this checkout');
     return;
@@ -67,11 +68,7 @@ test('B-03 legacy migration: true fb47dc6 v3.1.0 multi-line bundle partial retur
   fs.mkdirSync(oldSrcDir, { recursive: true });
   fs.mkdirSync(dataDir, { recursive: true });
 
-  // Extract true released v3.1.0 (fb47dc6) src/ using git archive
-  const tar = spawnSync('git', ['archive', 'fb47dc6', 'src'], { cwd: rootDir, maxBuffer: 64 * 1024 * 1024 });
-  assert.equal(tar.status, 0, 'git archive fb47dc6 src failed');
-  const ext = spawnSync('tar', ['-xf', '-', '-C', oldSrcDir], { input: tar.stdout });
-  assert.equal(ext.status, 0, 'tar extract failed');
+  extractCommitSrc('fb47dc6',oldSrcDir);
 
   let oldSrv = null, newSrv = null;
   try {

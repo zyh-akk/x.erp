@@ -1,0 +1,52 @@
+{
+  "32a07fc798a00ff4931f42dd1db9550510605148": {
+    "accounting.js": "54e93fdc98e9be046490f71e9942ce3647106c5be276c111e14d131bc561fd61",
+    "agri-grain.js": "27300775f61eb3fb088ca7c530cac4219654d304e82a59591cebc4ce32bb85c6",
+    "ai-helper.js": "a6a5452d459087c7b1c912be23b489120a6d52500eb349f343f7cd94d2d16899",
+    "currency.js": "ba695f0c91127fb21a1ef534b4c27a25d2d434dcc58829923dd6372970b4d32a",
+    "ecommerce-analytics.js": "a429902bb902eaa6fe975b4e4d4094aff6dc2795efe86769034bf61bd814eb87",
+    "gap-features.js": "46cdb5391e8db4704ae9fe1d0228e5607b1fe1d9a56fd896bead23885233f9ab",
+    "help-kb.json": "b8f8194d90554d817a1072943efe07b40697e1c53f9986fb1e4bb033502a3883",
+    "index.html": "e0a751661034d31b5fe3984cf04690bdaff491cb51d08713baecb08cb141f010",
+    "open-api.js": "14e448bbe68e9ed469a57f844d49d4c38ce2631f2e8b17c393e598ba58ce6b76",
+    "public-image-sanitize.js": "9dea552e8a32f411c8716abf5cab8210eb06aead2b421dae526b99132eae9589",
+    "qr-svg.js": "7cb52120411d10a36aaac64799de1dd2cc400cd324fae82e49a4911ecf1e7d18",
+    "security-config.js": "089496cde47c23490b7d861407a20b8f254ebc196fe9b6d132d7b62a4f81bc00",
+    "server.js": "7a0c942bfc8d8788fec4bd76095809d05b8df2db45c904c38b7dd0ca28dadf71",
+    "tax-money.js": "90848c43bc505cca7a8ebb41127bf18efab64f5f55de31d8ca4ea3311e3d50c8",
+    "xlsx-cell-patch.js": "9b5cd869c1c193a2cce8a5da8dabcb458c04f7273df860195208eaf3f483c7c3"
+  },
+  "595b6d242e4221bcf55b00758190e811b81b4250": {
+    "accounting.js": "54e93fdc98e9be046490f71e9942ce3647106c5be276c111e14d131bc561fd61",
+    "agri-grain.js": "27300775f61eb3fb088ca7c530cac4219654d304e82a59591cebc4ce32bb85c6",
+    "ai-helper.js": "a6a5452d459087c7b1c912be23b489120a6d52500eb349f343f7cd94d2d16899",
+    "currency.js": "ba695f0c91127fb21a1ef534b4c27a25d2d434dcc58829923dd6372970b4d32a",
+    "ecommerce-analytics.js": "a429902bb902eaa6fe975b4e4d4094aff6dc2795efe86769034bf61bd814eb87",
+    "gap-features.js": "46cdb5391e8db4704ae9fe1d0228e5607b1fe1d9a56fd896bead23885233f9ab",
+    "help-kb.json": "b8f8194d90554d817a1072943efe07b40697e1c53f9986fb1e4bb033502a3883",
+    "index.html": "4f74b24bba45e76ba0e374c2959e08fce26f436a5e659ce8834e5ee7e533a2f8",
+    "open-api.js": "14e448bbe68e9ed469a57f844d49d4c38ce2631f2e8b17c393e598ba58ce6b76",
+    "public-image-sanitize.js": "9dea552e8a32f411c8716abf5cab8210eb06aead2b421dae526b99132eae9589",
+    "qr-svg.js": "7cb52120411d10a36aaac64799de1dd2cc400cd324fae82e49a4911ecf1e7d18",
+    "security-config.js": "089496cde47c23490b7d861407a20b8f254ebc196fe9b6d132d7b62a4f81bc00",
+    "server.js": "c138199fb3e8a502d0e2fa8bd8b3de58bd1fcf73dec2de3f1d28d7604dddf127",
+    "tax-money.js": "90848c43bc505cca7a8ebb41127bf18efab64f5f55de31d8ca4ea3311e3d50c8",
+    "xlsx-cell-patch.js": "9b5cd869c1c193a2cce8a5da8dabcb458c04f7273df860195208eaf3f483c7c3"
+  },
+  "fb47dc6081bc155853d7e8295ddff60f17e06bb5": {
+    "accounting.js": "54e93fdc98e9be046490f71e9942ce3647106c5be276c111e14d131bc561fd61",
+    "agri-grain.js": "27300775f61eb3fb088ca7c530cac4219654d304e82a59591cebc4ce32bb85c6",
+    "ai-helper.js": "a6a5452d459087c7b1c912be23b489120a6d52500eb349f343f7cd94d2d16899",
+    "currency.js": "7d691c9740ec9c29f038f66735e884da669d01fac5a5e412ec4636fd5fabb7e3",
+    "ecommerce-analytics.js": "a429902bb902eaa6fe975b4e4d4094aff6dc2795efe86769034bf61bd814eb87",
+    "gap-features.js": "46cdb5391e8db4704ae9fe1d0228e5607b1fe1d9a56fd896bead23885233f9ab",
+    "help-kb.json": "b8f8194d90554d817a1072943efe07b40697e1c53f9986fb1e4bb033502a3883",
+    "index.html": "713aa444610c620719900a19c69e6fd4fe032d42d18997ff83f9e59ff3235a6c",
+    "open-api.js": "14e448bbe68e9ed469a57f844d49d4c38ce2631f2e8b17c393e598ba58ce6b76",
+    "public-image-sanitize.js": "9dea552e8a32f411c8716abf5cab8210eb06aead2b421dae526b99132eae9589",
+    "qr-svg.js": "7cb52120411d10a36aaac64799de1dd2cc400cd324fae82e49a4911ecf1e7d18",
+    "server.js": "e48461549224af99665a4d2c1bc4df2376d42eaa0453e2c22276915451464008",
+    "tax-money.js": "90848c43bc505cca7a8ebb41127bf18efab64f5f55de31d8ca4ea3311e3d50c8",
+    "xlsx-cell-patch.js": "9b5cd869c1c193a2cce8a5da8dabcb458c04f7273df860195208eaf3f483c7c3"
+  }
+}

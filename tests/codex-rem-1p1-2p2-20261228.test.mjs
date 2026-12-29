@@ -1,22 +1,15 @@
+import {hasSource,extractCommitSrc} from './helpers/legacy-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CURRENT_SERVER = path.join(ROOT, 'src', 'server.js');
-
-function extractCommitSrc(commit, destDir) {
-  const tar = spawnSync('git', ['archive', commit, 'src'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
-  assert.equal(tar.status, 0, `git archive ${commit} src failed`);
-  const ext = spawnSync('tar', ['-xf', '-', '-C', destDir], { input: tar.stdout });
-  assert.equal(ext.status, 0, `tar extract ${commit} failed`);
-  return path.join(destDir, 'src', 'server.js');
-}
 
 async function bootServer(serverPath, dataDir) {
   const port = 47100 + Math.floor(Math.random() * 800);
@@ -62,7 +55,7 @@ async function bootServer(serverPath, dataDir) {
 }
 
 test('Rem-P1 缺可靠时序证据的历史回填幂等保护（真 595b6d2 SQLite 停机升级：警告跳过 + 重跑幂等 + 有时序倒填回归）', async t => {
-  const has595 = spawnSync('git', ['cat-file', '-e', '595b6d2:src/server.js'], { cwd: ROOT }).status === 0;
+  const has595 = hasSource('595b6d2');
   assert.ok(has595, 'commit 595b6d2 must be present');
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xerp-rem-p1-'));
@@ -295,7 +288,7 @@ test('Rem-P2-① 同 SKU 两精确采购行预览各自使用精确行额度（4
 });
 
 test('Rem-P2-② 历史 32a 供应商段运费退款模式同键不同金额意图返回 409（真 32a07fc SQLite 停机升级）', async t => {
-  const has32a = spawnSync('git', ['cat-file', '-e', '32a07fc:src/server.js'], { cwd: ROOT }).status === 0;
+  const has32a = hasSource('32a07fc');
   assert.ok(has32a, 'commit 32a07fc must be present');
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xerp-rem-p22-'));
