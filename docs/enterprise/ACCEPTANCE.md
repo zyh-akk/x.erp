@@ -34,3 +34,5 @@ node --test --test-concurrency=3 $(grep -l 'fixed-assets' tests/*.test.mjs) test
 - 三轮 Node 测试，沿用二轮环境与命令，258 文件 1573/1573 通过，0 跳过，181.781 秒。含 K01–K04、事务抽取、导出上限实现和导出权限测试。用例验证多公司连接隔离、重复键回滚、异步拒绝、嵌套拒绝、单次 CSV 合计和摘要、筛选、公式前缀处理和只读人员禁止导出。413 阈值尚需独立大数据测试。
 - 随后给仅 gl.close 的账号补测，复现响应泄露 closing 字段，修复后 node --test tests/enterprise-close.test.mjs 5/5，原始 GL 探针 3/3。未将新增第 5 例计入上述 1573。
 - Python --api-only 本地通过。Playwright 缓存 chromium-1234 缺失，系统包装器退出 127。1e2d63ef 的 GitHub Actions 52571157250 HTTP 通过，浏览器依赖不支持默认 Ubuntu 26.04，812a4cec 固定 24.04 后重试。
+
+8f964ba6 后执行 node --test tests/enterprise-export-boundaries.test.mjs，1/1。单独向临时只读模型注入数据，10000 行完整返回，10001 行或数据行大于 8 MiB 均 HTTP 413。未动真实凭证。

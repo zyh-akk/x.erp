@@ -30,6 +30,8 @@ jobs:
       - name: Prepare browser
         run: |
           python -m pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
+          if ! google-chrome --version; then
+            python -m playwright install chromium
+          fi
       - name: Exercise UI in Chromium
         run: python tools/enterprise-smoke.py
