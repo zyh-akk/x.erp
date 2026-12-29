@@ -5,7 +5,7 @@
 # - 如仅作局域网/公网反代部署，建议绑定 127.0.0.1:8686:8686 后通过反向代理提供 HTTPS。
 services:
   xerp:
-    image: ghcr.io/zyc009234/xerp:latest
+    build: .
     container_name: xerp
     restart: unless-stopped
     ports:
@@ -15,4 +15,4 @@ services:
     environment:
       - XERP_ADMIN_PASSWORD=       # 首次启动时的管理员密码（至少 6 位）；留空则随机生成一次性初始密码并要求首登改密
       # - XERP_DEMO=1              # 仅演示站启用示例账号 admin / admin123，生产环境勿开
-      # - XERP_STATS_URL=          # 取消注释即关闭匿名使用统计（也可在 系统设置 里关）
+      # - XERP_STATS_URL=          # 默认不发送匿名统计

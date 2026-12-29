@@ -235,7 +235,7 @@ async function createFixture(t, { postStatus = 201, listAfterPost = true } = {})
     if (url.includes('/releases/assets/20') && method === 'PATCH') return jsonResp({ id: 20, name: 'x.fpk' }, 200);
     return jsonResp({}, 404);
   };
-  const run = create => uploadRelease({ tag: 'v2.22.0', files: [file], repository: 'Zyc009234/x.erp', token: 't', fetchImpl, create });
+  const run = create => uploadRelease({ tag: 'v2.22.0', files: [file], repository: 'zyh-akk/x.erp', token: 't', fetchImpl, create });
   return { run, calls };
 }
 

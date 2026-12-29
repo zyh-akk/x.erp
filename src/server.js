@@ -13682,7 +13682,7 @@ function apiDataFor(ctx) {
   return entry;
 }
 const apiDataHead = ctx => ({
-  version: VERSION, settings: { ...publicSettings(ctx), modules: enabledModules(), feedbackUnread: fbUnread(), platform: PLAT, features: unlockedFeatures(), featureDetails: featureDetails(), ...(ctx.user.role === 'admin' ? { deviceCode: ensureInstallId().slice(0, 12).toUpperCase() } : {}) },
+  version: VERSION, settings: { ...publicSettings(ctx), modules: enabledModules(), feedbackEnabled: !!FEEDBACK_URL, feedbackUnread: fbUnread(), platform: PLAT, features: unlockedFeatures(), featureDetails: featureDetails(), ...(ctx.user.role === 'admin' ? { deviceCode: ensureInstallId().slice(0, 12).toUpperCase() } : {}) },
   user: { ...publicUser(ctx.user), dept: userDept(ctx.user), perms: [...ctx.perms], allowedStores: (() => { const s = userStoreScope(ctx); return s ? [...s] : null; })() },
   meta: { ecommerce: EC_SCHEMA, modules: MODULES, perms: PERMS, docTypes: DOC_TYPES, expCats: EXP_CATS, defaultWh: DEFAULT_WH, provinces: PROVINCES, regions: REGIONS, businessDate:today(), serverTime:new Date().toISOString(), timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone }
 });
@@ -25669,8 +25669,8 @@ let notifyBusy = false;
  * 留言带上版本号和系统类型；称呼、联系方式可不填，联系方式只有作者能看到。XERP_FEEDBACK_URL 可改地址，设为空字符串则关闭 */
 const PLAT = process.env.XERP_PLAT || (process.env.TRIM_PKGVAR ? 'fnos' : process.platform);  // Docker 是 docker，飞牛包是 fnos
 /* ---------- 在线更新：只检查版本、下载安装包；是否安装由用户自己在应用中心 / 安装程序里确认 ---------- */
-const UPDATE_URLS = [process.env.XERP_UPDATE_URL, 'https://www.zhaoyoucai.xyz/xerp/updates.json', 'https://raw.githubusercontent.com/Zyc009234/x.erp/main/updates.json'].filter(Boolean);
-const UPDATE_HOSTS = new Set(['www.zhaoyoucai.xyz', 'zhaoyoucai.xyz', 'github.com', 'objects.githubusercontent.com', 'raw.githubusercontent.com', 'gitee.com']);
+const UPDATE_URLS = [process.env.XERP_UPDATE_URL ?? 'https://raw.githubusercontent.com/zyh-akk/x.erp/main/updates.json'].filter(Boolean);
+const UPDATE_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'raw.githubusercontent.com', 'gitee.com']);
 const UPDATE_CACHE_MS = 10 * 60e3;
 let updateCache = { at: 0, data: null };
 const cmpVer = (a, b) => {
@@ -25695,7 +25695,7 @@ async function fetchUpdates() {
   }
   throw lastErr || new Error('没有可用的更新地址');
 }
-const FEEDBACK_URL = process.env.XERP_FEEDBACK_URL ?? 'https://www.zhaoyoucai.xyz/xerp/api/feedback';
+const FEEDBACK_URL = process.env.XERP_FEEDBACK_URL ?? '';
 function fbToken() {
   let t = getMeta('fbToken', '');
   if (!/^[0-9a-f]{32}$/.test(t)) { t = crypto.randomBytes(16).toString('hex'); setMeta('fbToken', t); }
@@ -25758,8 +25758,8 @@ route('POST', '/api/feedback', async ctx => {
 }, { admin: true });
 
 /* ---------- 匿名使用统计：每天报一次 安装 ID（首次启动随机生成）、版本号、系统类型，不含任何业务数据和个人信息 ----------
- * 默认开启，系统设置里可关闭；连不上外网就静默跳过，不影响使用。环境变量 XERP_STATS_URL 可改地址，设为空字符串则完全不发 */
-const STATS_URL = process.env.XERP_STATS_URL ?? 'http://101.201.141.121/xerp/api/ping';
+ * 默认关闭，配置服务后系统设置里可关闭；连不上外网就静默跳过，不影响使用。环境变量 XERP_STATS_URL 可改地址，设为空字符串则完全不发 */
+const STATS_URL = process.env.XERP_STATS_URL ?? '';
 async function statsTick() {
   if (!STATS_URL || getMeta('settings', {}).stats === false || getMeta('statsLast', '') === today()) return;
   let id = getMeta('installId', '');

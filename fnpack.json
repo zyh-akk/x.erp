@@ -1,10 +1,10 @@
 {
   "schema_version": "2",
   "source_info": {
-    "name": "x.erp 官方源",
-    "author": "Zyc009234",
-    "homepage": "https://www.zhaoyoucai.xyz/xerp/",
-    "description": "x.erp 免费开源进销存的官方发布源，每次发版自动更新。"
+    "name": "x.erp 发布源",
+    "author": "zyh-akk",
+    "homepage": "https://github.com/zyh-akk/x.erp",
+    "description": "x.erp 免费开源进销存的发布源，每次发版自动更新。"
   },
   "apps": {
     "xerp": {
@@ -17,35 +17,23 @@
         "生活服务",
         "系统工具"
       ],
-      "icon_url": "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/icon.png",
+      "icon_url": "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/icon.png",
       "preview_urls": [
-        "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/screenshots/dashboard.png",
-        "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/screenshots/sales.png",
-        "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/screenshots/inventory.png",
-        "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/screenshots/payments.png",
-        "https://raw.githubusercontent.com/Zyc009234/x.erp/main/docs/screenshots/mobile.png"
+        "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/screenshots/dashboard.png",
+        "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/screenshots/sales.png",
+        "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/screenshots/inventory.png",
+        "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/screenshots/payments.png",
+        "https://raw.githubusercontent.com/zyh-akk/x.erp/main/docs/screenshots/mobile.png"
       ],
-      "readme_url": "https://raw.githubusercontent.com/Zyc009234/x.erp/main/README.md",
-      "bug_report_url": "https://www.zhaoyoucai.xyz/xerp/",
-      "maintainer": "Zyc009234",
-      "maintainer_url": "https://github.com/Zyc009234/x.erp",
+      "readme_url": "https://raw.githubusercontent.com/zyh-akk/x.erp/main/README.md",
+      "bug_report_url": "https://github.com/zyh-akk/x.erp",
+      "maintainer": "zyh-akk",
+      "maintainer_url": "https://github.com/zyh-akk/x.erp",
       "run_as": "package",
       "install_type": "",
       "is_docker": false,
       "service_port": "8686",
-      "releases": {
-        "3.1.1": {
-          "changelog": "v3.1.1：1. 新功能与体验增强（代办 238/239）：批量导入支持选择目标仓库（模板新增仓库列、导入弹窗可选目标仓、留空默认主仓并按仓库权限校验）；工作台首页指标卡支持管理员自定义（可选本月入库/出库、累计入库/出库及销售额/毛利/应收等，混合单位分单位展示）；2. 留言问题集中修复：报销单支持暂存草稿与上传 PDF 发票附件；粮食退货支持正磅差（实退大于原出库）；运输与粮食尾款支持超 1 元手工抹零；新建后立即取消的空项目可安全删除；维修工单拍照/附件入口恢复；客户改名/改电话稳定同步维修工单；安卓移动端农业/粮食标签自动换行防回弹、报销/出入库排版与底栏不裁切；3. 业务与性能修复：三级分类前后端统一解析并保留含特殊字符合法分类，5000 商品分类计算提速；采购计划关闭余量后既有采购单收货仍准确核销到货率，混合单位分单位统计；商品启用「允许小数数量」后支持最多 4 位小数且期初/安全库存防误取整、有小数余额防误关；4. 全面审计修复：资金/税务/退货/历史批次映射/权限脱敏与安全配置加固；AI 知识库更新至 72 条。",
-          "updated_at": "2026-12-28T18:59:55+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://www.zhaoyoucai.xyz/downloads/xerp-3.1.1.fpk",
-              "sha256": "0b0cbea185a2cc880ef03ac2e948a3a27eb422d20a627fbd9d40af515798ef49",
-              "size": 2816481
-            }
-          }
-        }
-      }
+      "releases": {}
     }
   }
 }

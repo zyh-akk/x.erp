@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     static String VERSION = "";
     private static final int REQ_DOC_SCAN = 621, REQ_SCAN = 1, REQ_FILE = 2, REQ_SAVE = 3, REQ_CAMERA_PERMISSION = 4, REQ_INVENTORY_SCAN = 5;
     private static final int DEFAULT_PORT = 8686;
-    private static final String UPDATE_MANIFEST = "https://www.zhaoyoucai.xyz/xerp/updates.json";
+    private static final String UPDATE_MANIFEST = "https://raw.githubusercontent.com/zyh-akk/x.erp/main/updates.json";
 
     private WebView web;
     private FrameLayout root;

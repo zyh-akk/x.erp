@@ -1,13 +1,13 @@
 # x.erp
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Zyc009234/x.erp)](https://github.com/Zyc009234/x.erp/releases/latest)
+
+[项目源码](https://github.com/zyh-akk/x.erp) · [版本发布](https://github.com/zyh-akk/x.erp/releases)
+
+本分支由 zyh-akk 维护。2026-12-29 调整更新、反馈和部署配置。首次发布前请从源码运行，发布清单不提供旧安装包。
 
 轻量级企业资源计划（ERP）系统，面向中小企业，可部署在 **飞牛 fnOS NAS**、**Docker**（群晖、威联通等任意 NAS）或任意装有 Node.js 22+ 的机器上，通过浏览器多人同时使用。进销存、财务、人事一站搞定，全部免费，完全离线可用，数据留在你自己手里。
 
-- **在线演示**：<https://demo.zhaoyoucai.xyz>（账号 `admin`，密码 `admin123`；所有人共用，数据每小时重置）
-- **官网与下载**：<https://www.zhaoyoucai.xyz/xerp/>（飞牛 fpk / Windows 安装包 / 安卓客户端）
-- **飞牛一键安装 / 自动更新**：装好 [FnDepot](https://github.com/EWEDLCM/FnDepot) 后添加应用源 `https://github.com/Zyc009234/x.erp`（连不上 GitHub 就填 `https://www.zhaoyoucai.xyz/xerp/fnpack.json`），搜索 x.erp 安装，有新版本会提示更新
 - **应用内检查更新**：系统设置 → 版本更新，手动检查新版本；确认后只下载安装包，不会自动安装，飞牛 / Windows 会显示保存路径和安装步骤
 
 > **English**: x.erp is a free, open-source (AGPL-3.0) self-hosted inventory / ERP for small businesses — products, purchase & sales orders, returns, payments, multi-warehouse stock, finance and reports. Runs on fnOS, Docker (Synology, QNAP, Unraid, CasaOS / ZimaOS) or any machine with Node.js 22+. The UI is in Simplified Chinese.
@@ -87,26 +87,16 @@ node src/portal.js --data ./data --port 8686
 
 ## Docker 部署（群晖 / 威联通 / Unraid / 绿联 / 极空间等）
 
-镜像 `ghcr.io/zyc009234/xerp`，Docker Hub 上同步一份 `zyc009234xerp/xerp`（群晖 Container Manager、威联通 Container Station、绿联、极空间的镜像仓库里搜 `xerp` 就能找到），支持 amd64 和 arm64。数据全部在容器的 `/data` 目录（数据库、每日自动备份、日志），挂载出来后升级镜像不丢数据。
-
-```bash
-docker run -d --name xerp --restart unless-stopped \
-  -p 8686:8686 -v ./xerp-data:/data \
-  -e XERP_ADMIN_PASSWORD=你的初始密码 \
-  ghcr.io/zyc009234/xerp:latest
-```
-
-或者用仓库里的 [`docker-compose.yml`](docker-compose.yml)：`docker compose up -d`。浏览器打开 `http://NAS地址:8686`，账号 `admin`：
+从仓库根目录运行 `docker compose up -d --build`，使用当前源码构建。数据挂载在 `./xerp-data`。浏览器打开 `http://NAS地址:8686`，账号 `admin`：
 - 若设置了 `XERP_ADMIN_PASSWORD`（至少 6 位，仅首次启动生效），使用该密码登录；若设置为弱默认密码 `admin123`，首次登录会强制修改密码。
 - 若未设置 `XERP_ADMIN_PASSWORD`（且未启用演示模式 `XERP_DEMO=1`），Docker 首次启动会**随机生成 12 位一次性初始密码**，打印在 `docker logs xerp` 并保存至 `./xerp-data/initial-admin-password.txt`（权限 `0600`），首次登录后**强制修改密码**并自动删除该文件。
 - **演示环境**：仅设置 `XERP_DEMO=1` 时保留示例账号 `admin` / `admin123`。
 - **公网部署提示**：建议将端口改为 `127.0.0.1:8686:8686` 并通过反向代理启用 HTTPS，或务必配置独立强密码。
 
-- **升级**：`docker pull ghcr.io/zyc009234/xerp:latest` 后重建容器（compose：`docker compose pull && docker compose up -d`）
-- **国内拉不动 ghcr.io**：到 [Releases](https://github.com/Zyc009234/x.erp/releases/latest) 或官网下载离线镜像包 `xerp-<版本>-docker-amd64.tar.gz`（ARM 设备用 `arm64`），执行 `docker load -i xerp-<版本>-docker-amd64.tar.gz` 导入，之后同上
+- **升级** 先备份数据，再执行 `git pull --ff-only && docker compose up -d --build`。
 - **环境变量**：`XERP_ADMIN_PASSWORD` 首次启动的管理员密码；`XERP_DEMO=1` 仅演示站开启；`XERP_STATS_URL=`（留空）关闭匿名使用统计，也可以在 系统设置 里关；`TZ` 默认 `Asia/Shanghai`
-- **Unraid**：Docker 页面底部的 Template Repositories 里加上 `https://github.com/Zyc009234/x.erp` 并保存，然后 Add Container → Template 选 x.erp；模板见 [`unraid/xerp.xml`](unraid/xerp.xml)
-- **CasaOS / ZimaOS**：已提交到官方应用商店，上架后在应用商店搜索 x.erp 即可安装
+- **Unraid**：Docker 页面底部的 Template Repositories 里加上 `https://github.com/zyh-akk/x.erp` 并保存，然后 Add Container → Template 选 x.erp；模板见 [`unraid/xerp.xml`](unraid/xerp.xml)
+- 匿名统计和应用内留言默认关闭。如需启用，请配置自己的 `XERP_STATS_URL` 和 `XERP_FEEDBACK_URL`。云备份、远程访问和 AI 中继仍涉及第三方服务。
 - 镜像由 [GitHub Actions](.github/workflows/docker.yml) 在每次发版时自动构建
 
 ## 测试
@@ -125,7 +115,7 @@ node --test tests/api.test.mjs
 
 ## Windows 安装版
 
-从 [Releases](https://github.com/Zyc009234/x.erp/releases) 下载 `xerp-<版本>-windows-x64-setup.exe`（Windows 10 / 11 64 位），双击安装：
+本仓库发布 Windows 包后，从 [Releases](https://github.com/zyh-akk/x.erp/releases) 下载 `xerp-<版本>-windows-x64-setup.exe`（Windows 10 / 11 64 位），双击安装：
 
 - 安装向导里设置端口（默认 8686）和管理员密码；自带 Node.js，不用另装任何东西
 - 以后台服务运行（任务计划程序「x.erp」，SYSTEM 身份开机自启，崩溃自动重启），不用登录 Windows
@@ -172,24 +162,6 @@ powershell -ExecutionPolicy Bypass -File fnos\build-fnos.ps1
 参见 [官方上架文档](https://developer.fnnas.com/docs/quick-started/publish-application/)：目前通过飞牛官网的微信群联系社区主理人，加入“应用中心开发者先锋交流群”后提交 `.fpk`、图标、真实界面截图与测试材料。
 
 
-## 请作者喝杯咖啡
-x.erp 完全免费、核心功能不锁，也不会弹窗要打赏。如果你用它省了时间、省了钱，欢迎自愿支持一下，打赏用于优先修你提的 Bug、优先做你想要的功能。
-| 打赏 | 回报 |
-| --- | --- |
-| 8.88 元 | 请作者喝杯咖啡 |
-| 88 元 | 进交流群（打赏后加作者微信） |
-| 288 元 | 一对一帮你部署一次 |
-
-<table>
-  <tr>
-    <td align="center">微信<br><img src="docs/donate-wechat.png" width="200" alt="微信收款码"></td>
-    <td align="center">支付宝<br><img src="docs/donate-alipay.png" width="200" alt="支付宝收款码"></td>
-  </tr>
-</table>
-
-进交流群：打赏 88 元后，扫下方二维码加作者微信，拉你进交流群。
-<img src="docs/wechat-contact.jpg" width="200" alt="作者微信">
-
 ## 许可证
 
 Copyright (C) 2026 Zyc009234
@@ -200,4 +172,4 @@ x.erp 以 [GNU Affero General Public License v3.0](LICENSE)（AGPL-3.0）发布�
 - 如果分发修改后的版本，或者把修改后的版本做成在线服务给别人用，必须以同样的 AGPL-3.0 协议公开修改后的完整源码，并保留原作者的版权声明
 - 软件按“现状”提供，不附带任何担保
 
-如需不受 AGPL 约束的商业授权，请通过 [官网留言](https://www.zhaoyoucai.xyz/xerp/) 联系作者。
+

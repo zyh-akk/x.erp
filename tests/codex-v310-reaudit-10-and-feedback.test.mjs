@@ -337,9 +337,29 @@ test('F-01 & F-02: required mobile fingerprint guard, unified release CI gate, a
   assert.notEqual(res.status, 0);
 
   // Strict F-02 negative cases
-  const baseUpdates = JSON.parse(fs.readFileSync(path.join(rootDir, 'updates.json'), 'utf8'));
-  const baseFnpack = JSON.parse(fs.readFileSync(path.join(rootDir, 'fnpack.json'), 'utf8'));
-  const baseManifest = fs.readFileSync(path.join(rootDir, 'fnos/pkg/manifest'), 'utf8');
+  // 同时验证发布生成器和校验器，避免依赖仓库中是否已发布二进制包。
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'xerp-release-'));
+  const baseManifest = 'version = 3.1.0\n';
+  let baseUpdates, baseFnpack;
+  try {
+    for (const dir of ['fnos/pkg', 'dist', 'tools']) fs.mkdirSync(path.join(sandbox, dir), { recursive: true });
+    fs.writeFileSync(path.join(sandbox, 'fnos/pkg/manifest'), baseManifest);
+    for (const name of ['xerp-3.1.0.fpk', 'xerp-3.1.0-windows-x64-setup.exe', 'xerp-3.1.0-android.apk', 'xerp-mobile-3.1.0-android.apk']) {
+      fs.writeFileSync(path.join(sandbox, 'dist', name), name);
+    }
+    for (const script of ['updates.mjs', 'fnpack.mjs']) {
+      const destination = path.join(sandbox, 'tools', script);
+      fs.copyFileSync(path.join(rootDir, 'tools', script), destination);
+      const run = spawnSync(process.execPath, [destination], { encoding: 'utf8', env: { ...process.env, UPDATE_BASE_URL: '' } });
+      assert.equal(run.status, 0, run.stderr);
+    }
+    baseUpdates = JSON.parse(fs.readFileSync(path.join(sandbox, 'updates.json'), 'utf8'));
+    baseFnpack = JSON.parse(fs.readFileSync(path.join(sandbox, 'fnpack.json'), 'utf8'));
+    assert.equal(baseUpdates.packages.fnos.url, 'https://github.com/zyh-akk/x.erp/releases/download/v3.1.0/xerp-3.1.0.fpk');
+    assert.equal(baseFnpack.apps.xerp.releases['3.1.0'].packages.all.download_url, baseUpdates.packages.fnos.url);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
   assert.equal(verifyManifestData({ appVer: '3.1.0', updates: baseUpdates, fnpack: baseFnpack, manifest: baseManifest }).ok, true);
 
   const dupMobile = structuredClone(baseUpdates);
@@ -351,7 +371,7 @@ test('F-01 & F-02: required mobile fingerprint guard, unified release CI gate, a
   assert.equal(verifyManifestData({ appVer: '3.1.0', updates: badCode, fnpack: baseFnpack, manifest: baseManifest }).ok, false);
 
   const oldFnpack = structuredClone(baseFnpack);
-  oldFnpack.apps.xerp.releases['3.1.0'].packages.all.download_url = 'https://www.zhaoyoucai.xyz/downloads/xerp-3.0.8.fpk';
+  oldFnpack.apps.xerp.releases['3.1.0'].packages.all.download_url = 'https://example.invalid/downloads/xerp-3.0.8.fpk';
   assert.equal(verifyManifestData({ appVer: '3.1.0', updates: baseUpdates, fnpack: oldFnpack, manifest: baseManifest }).ok, false);
 });
 

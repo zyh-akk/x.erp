@@ -1,6 +1,6 @@
 // 生成应用内「检查更新」用的 updates.json（打完 fpk / exe / apk 后运行）
 // 用法：node tools/updates.mjs
-// 发布时把 dist/updates.json 放到官网 /xerp/updates.json；安装包放 /downloads/
+// 先上传安装包至对应的 GitHub Release，再提交清单
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = Object.fromEntries(fs.readFileSync(path.join(ROOT, 'fnos/pkg/manifest'), 'utf8').split(/\r?\n/)
   .map(l => /^(\w+)\s*=\s*(.*)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2].trim()]));
 const ver = manifest.version;
-const base = process.env.UPDATE_BASE_URL || 'https://www.zhaoyoucai.xyz/downloads/';
+const base = process.env.UPDATE_BASE_URL || `https://github.com/zyh-akk/x.erp/releases/download/v${ver}/`;
 const pkg = (file, kind) => {
   const f = path.join(ROOT, 'dist', file);
   if (!fs.existsSync(f)) throw new Error('找不到 ' + f + '，先把对应安装包打出来');
@@ -33,7 +33,7 @@ const out = {
     android: { ...pkg(`xerp-${ver}-android.apk`, 'apk'), versionCode },
     ...(mobilePkg ? { androidMobile: mobilePkg } : {}),
     ...(scannerPkg ? { scanner: scannerPkg } : {}),
-    docker: { version: ver, kind: 'docker', image: `ghcr.io/zyc009234/xerp:${ver}`,
+    docker: { version: ver, kind: 'docker', image: `ghcr.io/zyh-akk/xerp:${ver}`,
       offline: [base + `xerp-${ver}-docker-amd64.tar.gz`, base + `xerp-${ver}-docker-arm64.tar.gz`],
       note: '也可以下载离线包 docker load' }
   }

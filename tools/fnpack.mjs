@@ -1,6 +1,6 @@
 // 生成 / 更新仓库根目录的 fnpack.json（FnDepot 第三方应用源，V2 协议）
 // 用法：node tools/fnpack.mjs            按 fnos/pkg/manifest 里的版本，读 dist/xerp-<版本>.fpk 算校验值
-// 每次发版打完 fpk 后运行一次，连同 fnpack.json 一起提交；官网也要放一份（/xerp/fnpack.json）
+// 每次发版打完 fpk 后运行一次，连同 fnpack.json 一起提交
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'fnpack.json');
 const KEEP = 3;  // 源里保留最近几个版本，方便用户回退
-const RAW = 'https://raw.githubusercontent.com/Zyc009234/x.erp/main';
+const RAW = 'https://raw.githubusercontent.com/zyh-akk/x.erp/main';
 
 const manifest = Object.fromEntries(fs.readFileSync(path.join(ROOT, 'fnos/pkg/manifest'), 'utf8').split(/\r?\n/)
   .map(l => /^(\w+)\s*=\s*(.*)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2].trim()]));
@@ -25,8 +25,8 @@ releases[ver] = {
   updated_at: releases[ver]?.updated_at && releases[ver].packages.all.sha256 === crypto.createHash('sha256').update(buf).digest('hex') ? releases[ver].updated_at : tz(new Date()),
   packages: {
     all: {
-      // 官网下载，国内比 GitHub 快；同一个文件也在 GitHub Release 里
-      download_url: `https://www.zhaoyoucai.xyz/downloads/xerp-${ver}.fpk`,
+      // 指向当前仓库对应版本的安装包
+      download_url: `https://github.com/zyh-akk/x.erp/releases/download/v${ver}/xerp-${ver}.fpk`,
       sha256: crypto.createHash('sha256').update(buf).digest('hex'),
       size: buf.length,
     },
@@ -38,10 +38,10 @@ const kept = Object.keys(releases).sort(cmp).slice(-KEEP);
 const src = {
   schema_version: '2',
   source_info: {
-    name: 'x.erp 官方源',
-    author: 'Zyc009234',
-    homepage: 'https://www.zhaoyoucai.xyz/xerp/',
-    description: 'x.erp 免费开源进销存的官方发布源，每次发版自动更新。',
+    name: 'x.erp 发布源',
+    author: 'zyh-akk',
+    homepage: 'https://github.com/zyh-akk/x.erp',
+    description: 'x.erp 免费开源进销存的发布源，每次发版自动更新。',
   },
   apps: {
     xerp: {
@@ -52,9 +52,9 @@ const src = {
       icon_url: `${RAW}/docs/icon.png`,
       preview_urls: ['dashboard', 'sales', 'inventory', 'payments', 'mobile'].map(n => `${RAW}/docs/screenshots/${n}.png`),
       readme_url: `${RAW}/README.md`,
-      bug_report_url: 'https://www.zhaoyoucai.xyz/xerp/',
-      maintainer: 'Zyc009234',
-      maintainer_url: 'https://github.com/Zyc009234/x.erp',
+      bug_report_url: 'https://github.com/zyh-akk/x.erp',
+      maintainer: 'zyh-akk',
+      maintainer_url: 'https://github.com/zyh-akk/x.erp',
       run_as: 'package',
       install_type: '',
       is_docker: false,
