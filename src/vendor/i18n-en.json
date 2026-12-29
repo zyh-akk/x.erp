@@ -17953,5 +17953,7 @@
   "金额超出安全整数范围": "Amount exceeds the safe integer range",
   "项目源码": "Project source",
   "预检后账簿已变化": "Ledger changed since the check",
-  "默认不发送统计": "Statistics are off by default"
+  "默认不发送统计": "Statistics are off by default",
+  "请先撤销资产折旧": "Reverse asset depreciation first",
+  "资产折旧参数无效": "Invalid depreciation parameters"
 }

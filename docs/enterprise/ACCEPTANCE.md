@@ -24,3 +24,7 @@
 - TZ=Asia/Shanghai，XERP_LEGACY_ROOT 指向已核验的三版历史源码，XERP_JAVA_HOME 指向带 jdk.compiler 的 Java，关闭统计与反馈地址。node --test --test-concurrency=4 --test-timeout=150000 tests/*.test.mjs 覆盖 255 个文件，1563/1563 通过，0 跳过，197.457 秒。含真实临时 SQLite 和 HTTP，外部图片请求使用离线适配，未覆盖真实公网、局域网或浏览器。
 - 随后加入分批回填和本地发件队列，XERP_GL_PROJECTION=1 专项 106/106。注入批次中断、校验码漂移、事务失败、延迟重试与旧事件重放。上述全量结果不含该增量。
 - node tools/ledger-benchmark.mjs 临时库 2 万行 40 批 345.111 ms，读取 100 行 p50/p95/p99 分别 1.271/2.272/5.282 ms，峰值 RSS 59672 KiB，借贷各 1000000 分。主动持锁设置 40 ms 超时，第二写者等待 41.62 ms。仅作本环境测量。
+
+## K01–K04 与 A03 折旧增量（基于 a241f67a）
+
+node --test --test-concurrency=3 $(grep -l 'fixed-assets' tests/*.test.mjs) tests/i18n-*.test.mjs 共 100/100。独立账套运行 enterprise-cases.test.mjs 共六例。销售发出后应收 830，收款清零，开票后收入 1000、税 130、成本 600。采购退货建单未过账库存仍为 10，按原行过账后 8 件、库存 800、进项 104、应付 904。FIFO 与移动平均分别出库 74、77，作废后恢复 10 件价值 110。折旧 12 次各 950，净值 600，已报废资产不计提。新增同月两批改挂测试在修复前第二笔账户为空，修复后两笔均更新并可统一撤销。100 元三期末期 33.34，撤回末期后净值 33.34。已提折旧资产禁止删除及改写计提基础。尚未验收完整处置损益。

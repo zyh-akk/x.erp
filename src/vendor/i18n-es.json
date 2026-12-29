@@ -17953,5 +17953,7 @@
   "金额超出安全整数范围": "Importe fuera del intervalo seguro",
   "项目源码": "Código fuente",
   "预检后账簿已变化": "El libro cambió tras la verificación",
-  "默认不发送统计": "Estadísticas desactivadas por defecto"
+  "默认不发送统计": "Estadísticas desactivadas por defecto",
+  "请先撤销资产折旧": "Revierta primero la depreciación del activo",
+  "资产折旧参数无效": "Parámetros de depreciación no válidos"
 }

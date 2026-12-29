@@ -20583,6 +20583,10 @@ function saveFixedAsset(ctx, id) {
       status: ['使用中', '闲置', '已报废'].includes(b.status) ? b.status : '使用中',
       note: str(b.note, 300)
     };
+    if (![lifeMonths, salvageRate, accumDep].every(Number.isFinite)) fail('资产折旧参数无效');
+    if (old && (old.lastDepMonth || old.depMonths?.length) &&
+        ['origValue','salvageRate','lifeMonths','accumDep','buyDate'].some(k => old[k] !== rec[k]))
+      fail('请先撤销资产折旧', 409);
     put('fixedAssets', rec); audit(ctx, old ? '修改固定资产' : '新增固定资产', `${rec.no} ${rec.name}`); return rec;
   });
 }
@@ -20590,6 +20594,7 @@ route('POST', '/api/fixed-assets', ctx => saveFixedAsset(ctx, null), { perm: 'fi
 route('PUT', '/api/fixed-assets/:id', ctx => saveFixedAsset(ctx, ctx.params.id), { perm: 'finance' });
 route('DELETE', '/api/fixed-assets/:id', ctx => tx(() => {
   const o = get('fixedAssets', ctx.params.id) || fail('固定资产不存在', 404);
+  if (o.lastDepMonth || o.depMonths?.length) fail('请先撤销资产折旧', 409);
   del('fixedAssets', o.id); audit(ctx, '删除固定资产', `${o.no} ${o.name}`); return { ok: true };
 }), { perm: 'finance' });
 route('POST', '/api/fixed-assets/depreciate', ctx => tx(() => {
@@ -20611,7 +20616,9 @@ route('POST', '/api/fixed-assets/depreciate', ctx => tx(() => {
     const maxDep = round2(Math.max(0, a.origValue - salvage));
     const left = round2(Math.max(0, maxDep - (a.accumDep || 0)));
     if (left <= 0.001) continue;
-    const step = Math.min(left, round2(maxDep / (a.lifeMonths || 36)));
+    const periods = a.lifeMonths || 36;
+    const prior = a.depMonths?.length || (a.lastDepMonth ? 1 : 0);
+    const step = prior + 1 >= periods ? left : Math.min(left, round2(maxDep / periods));
     if (step <= 0) continue;
     a.accumDep = round2((a.accumDep || 0) + step);
     a.netValue = round2(Math.max(0, a.origValue - a.accumDep));
@@ -20633,11 +20640,11 @@ route('POST', '/api/fixed-assets/depreciate', ctx => tx(() => {
 route('POST', '/api/fixed-assets/depreciate/undo', ctx => tx(() => {
   const month = str((ctx.body || {}).month, 7);
   if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) fail('折旧月份格式应为 YYYY-MM');
-  const fin = list('finance').find(f => f.ref === 'ZJ-' + month && f.category === '固定资产折旧');
+  const entries = list('finance').filter(f => f.ref === 'ZJ-' + month && f.category === '固定资产折旧');
   const affected = list('fixedAssets').filter(a => Array.isArray(a.depMonths) ? a.depMonths.includes(month) : a.lastDepMonth === month);
-  if (!fin && !affected.length) fail(`${month} 没有已计提的固定资产折旧记录`, 404);
+  if (!entries.length && !affected.length) fail(`${month} 没有已计提的固定资产折旧记录`, 404);
   const hasPostedGlVoucher = finId => finId && list('glVouchers').some(v => v.sourceKey === 'finance:' + finId && v.status === 'posted' && !v.reversedBy);
-  if (fin && hasPostedGlVoucher(fin.id)) fail('该月折旧已生成已记账会计凭证，请先在总账冲销凭证后再撤销', 409);
+  if (entries.some(f => hasPostedGlVoucher(f.id))) fail('该月折旧已生成已记账会计凭证，请先在总账冲销凭证后再撤销', 409);
   if (affected.some(a => (a.lastDepMonth || '') > month)) fail(`存在晚于 ${month} 的已计提折旧月份，请先按倒序撤销最新月份折旧`, 409);
   let reversed = 0;
   for (const a of affected) {
@@ -20653,21 +20660,25 @@ route('POST', '/api/fixed-assets/depreciate/undo', ctx => tx(() => {
     put('fixedAssets', a);
     reversed++;
   }
-  if (fin) del('finance', fin.id);
+  for (const fin of entries) del('finance', fin.id);
   audit(ctx, '撤销固定资产折旧', `${month} 回退 ${reversed} 项资产`);
   return { month, reversed, ok: true };
 }), { perm: 'finance' });
 route('PUT', '/api/fixed-assets/depreciate/account', ctx => tx(() => {
   const b = ctx.body || {}, month = str(b.month, 7);
   if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) fail('折旧月份格式应为 YYYY-MM');
-  const fin = list('finance').find(f => f.ref === 'ZJ-' + month && f.category === '固定资产折旧') || fail(`${month} 没有已计提的折旧流水`, 404);
-  if (list('glVouchers').some(v => v.sourceKey === 'finance:' + fin.id && v.status === 'posted' && !v.reversedBy)) fail('该月折旧已生成已记账会计凭证，请先冲销凭证后再改挂账账户', 409);
+  const entries = list('finance').filter(f => f.ref === 'ZJ-' + month && f.category === '固定资产折旧');
+  if (!entries.length) fail(`${month} 没有已计提的折旧流水`, 404);
+  const sources = new Set(entries.map(f => 'finance:' + f.id));
+  if (list('glVouchers').some(v => sources.has(v.sourceKey) && v.status === 'posted' && !v.reversedBy)) fail('该月折旧已生成已记账会计凭证，请先冲销凭证后再改挂账账户', 409);
   const acct = b.account ? pickAccount({ account: b.account }) : null;
-  fin.account = acct ? acct.id : '';
-  fin.method = acct ? acct.kind : '折旧摊销';
-  put('finance', fin);
+  for (const fin of entries) {
+    fin.account = acct ? acct.id : '';
+    fin.method = acct ? acct.kind : '折旧摊销';
+    put('finance', fin);
+  }
   audit(ctx, '修改折旧挂账账户', `${month} -> ${acct ? acct.name : '无挂账账户'}`);
-  return fin;
+  return entries[0];
 }), { perm: 'finance' });
 
 /* ---------- #21 工程结算（人工费 + 商品材料清单扣库存 + 杂项费用） ---------- */
