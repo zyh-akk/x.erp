@@ -17955,5 +17955,12 @@
   "预检后账簿已变化": "El libro cambió tras la verificación",
   "默认不发送统计": "Estadísticas desactivadas por defecto",
   "请先撤销资产折旧": "Revierta primero la depreciación del activo",
-  "资产折旧参数无效": "Parámetros de depreciación no válidos"
+  "资产折旧参数无效": "Parámetros de depreciación no válidos",
+  "请选择报表分类": "Elija una categoría de informe",
+  "请重新核对分类变化": "Revise de nuevo el cambio de clasificación",
+  "资产负债差额": "Diferencia de balance",
+  "现金差额": "Diferencia de efectivo",
+  "核对分类变化": "Revisar el cambio de clasificación",
+  "涉及凭证": "Asientos afectados",
+  "确认分类": "Confirmar clasificación"
 }

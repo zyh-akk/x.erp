@@ -17955,5 +17955,12 @@
   "预检后账簿已变化": "Ledger changed since the check",
   "默认不发送统计": "Statistics are off by default",
   "请先撤销资产折旧": "Reverse asset depreciation first",
-  "资产折旧参数无效": "Invalid depreciation parameters"
+  "资产折旧参数无效": "Invalid depreciation parameters",
+  "请选择报表分类": "Choose a statement class",
+  "请重新核对分类变化": "Review the classification change again",
+  "资产负债差额": "Balance sheet difference",
+  "现金差额": "Cash difference",
+  "核对分类变化": "Review classification change",
+  "涉及凭证": "Affected vouchers",
+  "确认分类": "Confirm classification"
 }

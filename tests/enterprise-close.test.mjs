@@ -44,7 +44,8 @@ test('F01–04 • opening, debt, unclassified account, signed differences, corr
   assert.equal(check.totals.balanceDifferenceCents,-3000);
   assert.deepEqual(check.snapshot.unmappedSubjects,[{code:'6501',voucherIds:[v.id]}]);
   assert.equal((await close()).status,409);
-  await h.ok('PUT','/api/accounting/subjects/'+s.id,key({version:s.version,reportClass:'expense'}));
+  const preview=await h.ok('GET','/api/accounting/subjects/'+s.id+'/classification-preview?reportClass=expense');
+  await h.ok('PUT','/api/accounting/subjects/'+s.id,key({version:s.version,reportClass:'expense',confirmWatermark:preview.watermark}));
   const ready=await pre();
   assert.deepEqual(ready.blockingIssues,[]);
   assert.equal(ready.snapshot.income.netProfitCents,-3000);
@@ -105,4 +106,27 @@ test('F05 close-only operator receives status without reporting data on initial 
     assert.equal(p.status,'closed');
     assert.equal('closing' in p,false);
   }
+});
+test('classification preview is read only and confirmation must match current postings',async t=>{
+  const {h,root,write,key,post,pre}=await setup(t);
+  const s=await write(root+'/subjects',{code:'6501',name:'待分类'});
+  const path='/api/accounting/subjects/'+s.id;
+  const preview=()=>h.ok('GET',path+'/classification-preview?reportClass=expense');
+  const confirm=confirmWatermark=>h.admin('PUT',path,key({version:s.version,reportClass:'expense',confirmWatermark}));
+  await post('6501','1002',1000);
+  const a=await preview();
+  assert.deepEqual(a,await preview());
+  assert.equal(a.before.balanceDifferenceCents,-1000);
+  assert.equal(a.after.balanceDifferenceCents,0);
+  assert.equal((await pre()).snapshot.balanceDifferenceCents,-1000);
+  assert.equal((await confirm()).status,409);
+  assert.equal((await h.admin('POST',root+'/subjects',key({id:s.id,name:s.name,version:s.version,reportClass:'expense'}))).status,409);
+  await post('6501','1002',2500);
+  assert.equal((await confirm(a.watermark)).status,409);
+  const b=await preview();
+  assert.equal(b.voucherIds.length,2);
+  const saved=await confirm(b.watermark);
+  assert.equal(saved.status,200);
+  assert.equal(saved.data.classificationHistory[0].watermark,b.watermark);
+  assert.equal((await pre()).snapshot.income.netProfitCents,-3500);
 });

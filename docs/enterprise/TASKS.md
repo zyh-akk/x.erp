@@ -9,7 +9,7 @@
 |业务3|22|凭证 · 保留原流程。企业模式禁直接改已过账事实，纠错追加反向分录和关联原因|待定位|待建|待验|
 |业务4|23|自动制证 · 明确发货、签收、开票、收款谁确认收入。按业务行跟踪，防止发货与开票重复计收入|待定位|待建|待验|
 |业务5|24|税价 · 保留金额核心，明确折扣、运费、退货和尾差顺序。税额计算、发票登记、税局接口分别验收|待定位|待建|待验|
-|业务6|25|报表 · 改造分类与行次映射，支持来源下钻、上期数、累计数、版本锁定和未分类告警|待定位|待建|待验|
+|业务6|25|报表 · 改造分类与行次映射，支持来源下钻、上期数、累计数、版本锁定和未分类告警|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|部分，上期与累计仍待验|
 |业务7|26|结账 · 独立设计期间锁和损益结转。避免结转凭证把经营利润冲成零|待定位|待建|待验|
 |业务8|27|收付核销 · 增加开放项及分配流水。核销后可逆、按截止日重算账龄，与总账逐客户对平|待定位|待建|待验|
 |业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|待定位|待建|待验|
@@ -51,10 +51,10 @@
 |约束110|110|4. 压测仍达不到约定指标，或需要多实例写入、高可用时，再做 PostgreSQL 试点。先抽仓储接口与事务边界，处理同步转异步、唯一约束、锁顺序、序列、JSON、金额精度和迁移断点。两库跑同一套契约测试。切换时单写，冻结旧库后追平差量，禁止长期双主写入。|待定位|待建|待验|
 |约束114|114|以下为建议顺序。每个编号独立交付，拆成小范围变更。阶段通过以业务验收为准，不用代码行数或测试数量推算进度。每次新增页面必须同时交付 API、权限、错误反馈、审计、导出及回归用例。所有新增端点保留旧接口，路径在目标仓库核查后确定。|待定位|待建|待验|
 |约束127|127|如集团经营汇总最急，可在 S1 后先做 G01 的只读原型，明确显示未抵销、缺失公司及快照日期。法定合并另需确认控制范围、持股变动、少数股东权益、购买日差异和递延税等，不能用简化抵销样例代替。|待定位|待建|待验|
-|约束131|131|- 保持 GET /api/accounting/books/:id/statements 原字段。增量输出 ruleVersion、unmappedSubjects、ambiguousMappings、cashflowUnassigned、balanceDifferenceCents、cashDifferenceCents 和每个问题的来源凭证 ID。金额差额带符号，禁止用“其他”自动补平。|待定位|待建|待验|
-|约束132|132|- 新增 GET /api/accounting/periods/:id/precheck。返回 periodVersion、ruleVersion、sourceWatermark、blockingIssues、warnings 和各项控制总数。只读预检不生成凭证。问题包含 code、count、sampleIds、修复提示，明细服从账簿权限。|待定位|待建|待验|
-|约束133|133|- POST /api/accounting/periods/:id/close 在原事务内重新检查版本、水位、未记账、异常事件、试算、分类完整性、报表平衡和现金勾稽。失败按原接口风格返回 409 和机器可读原因，期间保持 open。以关账截止日和本期为准，未来草稿不得污染本期检查。反结账使对应快照和集团批次失效。|待定位|待建|待验|
-|约束134|134|- 历史账簿兼容先提供规则预览、差异下载和人工确认入口。新建科目要求明确类别，现金流按交易性质分配，避免一科目固定一个活动分类。对历史 6501 不能猜测企业含义，应阻止发布并要求指定。已关期保留旧报告和规则快照。|待定位|待建|待验|
+|约束131|131|- 保持 GET /api/accounting/books/:id/statements 原字段。增量输出 ruleVersion、unmappedSubjects、ambiguousMappings、cashflowUnassigned、balanceDifferenceCents、cashDifferenceCents 和每个问题的来源凭证 ID。金额差额带符号，禁止用“其他”自动补平。|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|账表样例通过|
+|约束132|132|- 新增 GET /api/accounting/periods/:id/precheck。返回 periodVersion、ruleVersion、sourceWatermark、blockingIssues、warnings 和各项控制总数。只读预检不生成凭证。问题包含 code、count、sampleIds、修复提示，明细服从账簿权限。|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|接口通过|
+|约束133|133|- POST /api/accounting/periods/:id/close 在原事务内重新检查版本、水位、未记账、异常事件、试算、分类完整性、报表平衡和现金勾稽。失败按原接口风格返回 409 和机器可读原因，期间保持 open。以关账截止日和本期为准，未来草稿不得污染本期检查。反结账使对应快照和集团批次失效。|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|本公司已测，集团待验|
+|约束134|134|- 历史账簿兼容先提供规则预览、差异下载和人工确认入口。新建科目要求明确类别，现金流按交易性质分配，避免一科目固定一个活动分类。对历史 6501 不能猜测企业含义，应阻止发布并要求指定。已关期保留旧报告和规则快照。|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|历史分类 API 已测，旧版新建接口兼容未分类输入，UI 待验|
 |约束164|164|已读取 [X LICENSE](https://github.com/Zyc009234/x.erp/blob/0fbe322ccd847f648d7ec7da2f903c39e23e83bb/LICENSE) 和 [E license.txt](https://github.com/frappe/erpnext/blob/a977ceec41084537d2151acb4f57fc2eeecc9abd/license.txt)。逐文件声明、依赖、商标和第三方资源另核。|待定位|待建|待验|
 |约束166|166|- X 采用 AGPLv3。修改后的程序支持远程交互时，应向所有远程交互用户显著提供免费获取该版本对应源码的机会。内网场景也要核查。无需由此推导出必须向全球公开 GitHub 仓库。对应源码与构建、安装脚本应匹配所运行版本，不包含真实账套、生产密钥或客户资料。|待定位|待建|待验|
 |约束167|167|- E 采用 GPLv3。单纯参考业务概念后独立实现，与复制或翻译受保护代码不同。分发覆盖作品时须按适用条款保留声明、提供对应源码等。两份协议第 13 条允许符合条件的组合作品，各部分保留适用许可，网络交互义务影响组合整体。改写语言不会自动消除已有许可约束。|待定位|待建|待验|

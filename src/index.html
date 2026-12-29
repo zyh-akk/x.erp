@@ -12180,8 +12180,32 @@ async function pageAccounting(){
   $$('[data-gl-unclose]').forEach(b=>b.onclick=()=>{const p=periods.find(p=>p.id===b.dataset.glUnclose);formModal({title:`管理员反结账 · ${p.start}～${p.end}`,fields:[{n:'reason',l:'反结账原因（记入审计日志）',req:1}],onSubmit:v=>glWrite(`/api/accounting/periods/${p.id}/unclose`,{version:p.version,reason:v.reason},'期间已反结账重新开放')});});
   if($('#glPeriodNew'))$('#glPeriodNew').onclick=()=>formModal({title:'建立期间',fields:[{n:'start',l:'开始日期',type:'date',req:1},{n:'end',l:'结束日期',type:'date',req:1}],onSubmit:v=>glWrite(`/api/accounting/books/${book.id}/periods`,v)});
   if($('#glRules'))$('#glRules').onclick=()=>{const labels={cash:'库存现金',bank:'银行存款',receivable:'应收账款',prepay:'预付账款',advance:'备用金',inventory:'库存商品',payable:'应付账款',preReceipt:'预收账款',otherPayable:'其他应付款',inputTax:'进项税额',outputTax:'销项税额',equity:'期初权益',wip:'生产成本',revenue:'销售收入',cogs:'销售成本',expense:'管理费用'};const options=subjects.filter(s=>s.enabled).map(s=>[s.code,s.code+' '+s.name]);const fields=[{n:'legacyPolicy',l:'历史金额策略',type:'select',opts:[['review','需明确税价'],['grossAsNet','已确认按原金额作为未税']]},...Object.keys(book.rules).map(k=>({n:'rule_'+k,l:labels[k]||k,type:'select',opts:options})),...(db.accounts||[]).map(a=>({n:'fund_'+a.id,l:'资金账户：'+a.name,type:'select',opts:[['','按账户类型默认'],...options]}))];const data={legacyPolicy:book.legacyPolicy,...Object.fromEntries(Object.entries(book.rules).map(([k,v])=>['rule_'+k,v])),...Object.fromEntries(Object.entries(book.accountMap).map(([k,v])=>['fund_'+k,v]))};formModal({title:'账簿核算规则',size:'lg',fields,data,onSubmit:v=>{const rules={},accountMap={};for(const [k,value]of Object.entries(v)){if(k.startsWith('rule_'))rules[k.slice(5)]=value;if(k.startsWith('fund_'))accountMap[k.slice(5)]=value||null;}return mutate('PUT',`/api/accounting/books/${book.id}`,{idempotencyKey:safeUUID(),version:book.version,legacyPolicy:v.legacyPolicy,rules,accountMap},'规则已更新');}});};
-  if($('#glSubjectNew'))$('#glSubjectNew').onclick=()=>formModal({title:'新增科目',fields:[reportField,{n:'code',l:'科目编码',req:1},{n:'name',l:'科目名称',req:1},{n:'parentCode',l:'上级科目',type:'select',opts:[['','无'],...subjects.map(s=>[s.code,s.code+' '+s.name])]},{n:'requiredAux',l:'必填辅助核算',type:'select',opts:[['','无'],['customerId','客户'],['supplierId','供应商'],['projectId','项目'],['accountId','资金账户']]}],onSubmit:v=>glWrite(`/api/accounting/books/${book.id}/subjects`,{...v,requiredAux:v.requiredAux?[v.requiredAux]:[]})});
-  $$('[data-gl-subject-edit]').forEach(b=>b.onclick=()=>{const subject=subjects.find(s=>s.id===b.dataset.glSubjectEdit);formModal({title:'编辑科目 · '+subject.code,data:{...subject,enabled:subject.enabled?'1':''},fields:[...(subject.role?[]:[reportField]),{n:'name',l:'科目名称',req:1},{n:'enabled',l:'状态',type:'select',opts:[['1','启用'],['','停用']]}],onSubmit:v=>mutate('PUT',`/api/accounting/subjects/${subject.id}`,{version:subject.version,reportClass:v.reportClass,name:v.name,enabled:v.enabled==='1',idempotencyKey:safeUUID()},'科目已更新')});});
+  if($('#glSubjectNew'))$('#glSubjectNew').onclick=()=>formModal({title:'新增科目',fields:[{...reportField,req:1,opts:[['','请选择报表分类'],...reportField.opts.slice(1)]},{n:'code',l:'科目编码',req:1},{n:'name',l:'科目名称',req:1},{n:'parentCode',l:'上级科目',type:'select',opts:[['','无'],...subjects.map(s=>[s.code,s.code+' '+s.name])]},{n:'requiredAux',l:'必填辅助核算',type:'select',opts:[['','无'],['customerId','客户'],['supplierId','供应商'],['projectId','项目'],['accountId','资金账户']]}],onSubmit:v=>glWrite(`/api/accounting/books/${book.id}/subjects`,{...v,requiredAux:v.requiredAux?[v.requiredAux]:[]})});
+  $$('[data-gl-subject-edit]').forEach(b=>b.onclick=()=>{
+    const subject=subjects.find(s=>s.id===b.dataset.glSubjectEdit);
+    const path='/api/accounting/subjects/'+subject.id;
+    formModal({title:'编辑科目 · '+subject.code,data:{...subject,enabled:subject.enabled?'1':''},
+      fields:[...(subject.role?[]:[reportField]),{n:'name',l:'科目名称',req:1},{n:'enabled',l:'状态',type:'select',opts:[['1','启用'],['','停用']]}],
+      onSubmit:async v=>{
+        const body={version:subject.version,reportClass:v.reportClass,name:v.name,enabled:v.enabled==='1',idempotencyKey:safeUUID()};
+        const save=()=>mutate('PUT',path,body,'科目已更新');
+        if(subject.role||(v.reportClass||'')===(subject.reportClass||''))return save();
+        const diff=await api('GET',path+'/classification-preview?reportClass='+encodeURIComponent(v.reportClass||''));
+        body.confirmWatermark=diff.watermark;
+        const amounts=s=>[s.income.netProfitCents,s.balanceDifferenceCents,s.cashDifferenceCents];
+        const old=amounts(diff.before),next=amounts(diff.after);
+        const lines=['净利润','资产负债差额','现金差额'].map((label,i)=>
+          '<p>'+label+' '+money(old[i]/100)+' → '+money(next[i]/100)+'</p>').join('');
+        openModal(modalHead('核对分类变化')+'<div class="m-body"><p>'+esc(subject.code)+' · '+esc(subject.name)+
+          '</p><p>涉及凭证 '+diff.voucherIds.length+'</p>'+lines+
+          '<button class="btn" id="glDiff">导出 JSON</button> <button class="btn primary" id="glAccept">确认分类</button></div>');
+        $('#glDiff').onclick=()=>saveFile('classification-'+subject.id+'.json','application/json',JSON.stringify(diff,null,2));
+        $('#glAccept').onclick=async e=>{
+          const el=e.currentTarget;el.disabled=true;
+          try{await save();}catch(err){toast(err.message,'error');}finally{el.disabled=false;}
+        };
+      }});
+  });
   if($('#glVoucherNew'))$('#glVoucherNew').onclick=()=>glVoucherNew(book,subjects);
   if($('#glGenerate'))$('#glGenerate').onclick=()=>glWrite(`/api/accounting/books/${book.id}/generate`,{},r=>`生成 ${r.created} 张凭证，异常 ${r.errors.length} 项`);
   $('#glReport').onclick=()=>formModal({title:'查询账簿',okText:'查询',fields:[{n:'from',l:'开始日期',type:'date'},{n:'to',l:'结束日期',type:'date'},{n:'subjectCode',l:'科目',type:'select',opts:[['','全部科目'],...subjects.map(s=>[s.code,s.code+' '+s.name])]}],onSubmit:async v=>{

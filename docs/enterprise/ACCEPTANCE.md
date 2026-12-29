@@ -40,3 +40,7 @@ node --test --test-concurrency=3 $(grep -l 'fixed-assets' tests/*.test.mjs) test
 ## 浏览器首条成功证据
 
 fcf9be87 的 [GitHub Actions 52571967529](https://github.com/zyh-akk/x.erp/actions/runs/52571967529/job/162666139329) 独立 HTTP 和真实浏览器均通过。日志显示 /usr/bin/chromium Chromium 158.0.8127.0。此轮只覆盖登录、生产页面、MES 页签、总账、关账确认框。后续脚本增加期初凭证、真正关账、整库下载、添加第二期、恢复、重登录并验证第一期和借贷 12345 分。加强版仅本地 API 已通过，待新 CI。
+
+## 历史科目分类
+
+基于 7d5dbb57 执行 node --test --test-concurrency=3 tests/{enterprise-*,gap-accounting*,i18n-*,audit-v2182-accounting}.test.mjs 72/72。原探针 3/3。GET /api/accounting/subjects/:id/classification-preview?reportClass=expense 返回整个账簿已记账凭证按新旧规则的计算结果与受影响凭证 ID，预览不落账。已用科目改分类在 PUT 与旧 POST 两条入口均需最新 confirmWatermark，改动留存确认者、时间、规则版本、前后分类。并发新记账时旧确认返回 409。UI 新建要求选择分类，历史 API 为兼容原始探针仍接受未分类新科目，关账检查仍会阻断无规则的 6501。分类弹窗和 JSON 下载待浏览器专项。

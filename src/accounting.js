@@ -80,8 +80,39 @@ exports.createAccounting = function(d) {
     const parentCode=str(b.parentCode??old?.parentCode,30);if(parentCode&&(parentCode===code||!code.startsWith(parentCode)||!subjects(book.id).some(s=>s.code===parentCode)))fail('上级科目错误');
     if(parentCode&&list('glVouchers').some(v=>v.bookId===book.id&&v.status!=='cancelled'&&v.lines.some(l=>l.subjectCode===parentCode)))fail('上级科目已用于凭证（含停用状态），不能改为非末级科目');
     const requiredAux=b.requiredAux||old?.requiredAux||[];if(!Array.isArray(requiredAux)||requiredAux.some(k=>!['customerId','supplierId','projectId','department','warehouseId','accountId'].includes(k)))fail('辅助核算配置错误');
-    const s={id:old?.id||uid(),bookId:book.id,code,reportClass:reportClass(b,old,book),name:str(b.name,80),role:old?.role||'',parentCode,requiredAux,enabled:b.enabled!==false,version:(old?.version||0)+1};put('glSubjects',s);return s;
+    const s={...old,id:old?.id||uid(),bookId:book.id,code,reportClass:reportClass(b,old,book),name:str(b.name,80),role:old?.role||'',parentCode,requiredAux,enabled:b.enabled!==false,version:(old?.version||0)+1};
+    confirmClassification(ctx,old,book,b,s);
+    put('glSubjects',s);audit(ctx,old?'编辑科目':'新增科目',s.code);return s;
   }),{perm:perm('edit')});
+  function confirmClassification(ctx,old,book,b,s){
+    const next=s.reportClass;
+    if(old&&next!==(old.reportClass||'')){
+      if(!next)fail('请选择报表分类');
+      const diff=classificationPreview(old,book,next);
+      if((diff.voucherIds.length||b.confirmWatermark!==undefined)&&b.confirmWatermark!==diff.watermark)
+        fail('请重新核对分类变化',409,{code:'STALE_CLASSIFICATION'});
+      s.classificationHistory=[...(old.classificationHistory||[]),{previous:diff.previous,next,
+        ruleVersion:RULE,watermark:diff.watermark,by:ctx.user.id,at:new Date().toISOString()}];
+    }
+  }
+  function classificationPreview(old,book,next){
+    const chart=subjects(book.id);
+    const posted=list('glVouchers').filter(v=>v.bookId===book.id&&v.status==='posted');
+    const affected=posted.filter(v=>v.lines.some(l=>l.subjectCode===old.code));
+    const r=report(book,new URLSearchParams());
+    const before=calculate(book,r,chart,posted);
+    const after=calculate(book,r,chart.map(s=>s.id===old.id?{...s,reportClass:next}:s),posted);
+    const voucherIds=affected.map(v=>v.id).sort();
+    const watermark=hash([RULE,book.id,book.version,old.id,old.version,next,chart.map(s=>[s.id,s.version]),
+      posted.map(v=>[v.id,v.version]),before,after]);
+    return {ruleVersion:RULE,watermark,bookId:book.id,subjectId:old.id,code:old.code,
+      previous:old.reportClass||'',next,voucherIds,before,after};
+  }
+  route('GET','/api/accounting/subjects/:id/classification-preview',ctx=>{
+    const old=get('glSubjects',ctx.params.id)||fail('科目不存在',404),book=bookOf(old.bookId);
+    const next=reportClass({reportClass:ctx.query.get('reportClass')},old,book);
+    return classificationPreview(old,book,next);
+  },{perm:perm('view')});
   route('PUT','/api/accounting/subjects/:id',ctx=>request(ctx,'gl-subject-edit:'+ctx.params.id,()=>{
     const old=get('glSubjects',ctx.params.id)||fail('科目不存在',404),book=bookOf(old.bookId),b=ctx.body||{};checkVersion(old,b);
     const name=b.name!==undefined?str(b.name,80):old.name;if(!name)fail('科目名称不能为空');
@@ -94,7 +125,10 @@ exports.createAccounting = function(d) {
     if(!Array.isArray(requiredAux)||requiredAux.some(k=>!['customerId','supplierId','projectId','department','warehouseId','accountId'].includes(k)))fail('辅助核算配置错误');
     const enabled=b.enabled!==undefined?!!b.enabled:old.enabled!==false;
     if(enabled&&!old.enabled&&subjects(book.id).some(c=>c.parentCode===old.code)&&list('glVouchers').some(v=>v.bookId===book.id&&v.status!=='cancelled'&&v.lines.some(l=>l.subjectCode===old.code)))fail('该科目已有历史凭证且存在子科目，不能重新启用为非末级科目',409);
-    const s={...old,reportClass:reportClass(b,old,book),name,parentCode,requiredAux,enabled,version:(old.version||0)+1};put('glSubjects',s);audit(ctx,'编辑科目',`${s.code} ${s.name}`);return s;
+    const next=reportClass(b,old,book);
+    const s={...old,reportClass:next,name,parentCode,requiredAux,enabled,version:(old.version||0)+1};
+    confirmClassification(ctx,old,book,b,s);
+    put('glSubjects',s);audit(ctx,'编辑科目',`${s.code} ${s.name}`);return s;
   }),{perm:perm('edit')});
   route('POST','/api/accounting/subjects/batch-toggle',ctx=>request(ctx,'gl-subject-batch',()=>{
     const b=ctx.body||{},book=bookOf(b.bookId),ids=Array.isArray(b.ids)?[...new Set(b.ids.map(x=>str(x,64)).filter(Boolean))]:[],enabled=!!b.enabled;
