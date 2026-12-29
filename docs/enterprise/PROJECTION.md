@@ -12,3 +12,7 @@
 ## 财务导出
 
 GET /api/accounting/books/:id/entries/export 需 finance 权限，gl.view 只允许分页查看。按 from、to、subjectCode 过滤，不接受 limit 和 offset。单次 SQLite 查询按日期、凭证、行序读取同一快照。返回 CSV 字符串、数据行数、SHA-256 及字符串格式的借贷分合计。字段采用双引号转义，公式前缀加单引号，导出行为写审计。超过 10000 行或数据行超过 8 MiB 返回 413，禁止静默截取。分段下载之间没有统一快照保证，大库异步导出及撤权受控的历史下载另行验收。
+
+## 大库翻页
+
+首屏沿用 entries 的 from、to、subjectCode、limit 参数。后续请求固定筛选条件，使用 URL 编码的 nextCursor 作为 cursor，不传 offset。nextCursor 为空即结束。按日期、凭证 ID、行号复合索引定位。翻页间发生写入仍可能改变数据，不用于跨页冻结导出。node tools/ledger-benchmark.mjs --large 在独立临时库生成 50 万张双行凭证，每 100 行遍历并校验页首、借贷合计。

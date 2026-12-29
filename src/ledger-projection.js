@@ -168,15 +168,20 @@ function drain(db,tx,{limit=50,now=Date.now()}={}){
   const next=pending.get(consumer);
   return {processed,nextSequence:next?.sequence??null,attempts:next?.attempts??0,retryAt:next?.next_at??0,error:next?.last_error??null};
 }
-function entries(db,bookId,{from='',to='',subject='',offset=0,limit=100}={}){
+function entries(db,bookId,{from='',to='',subject='',offset=0,limit=100,after=null}={}){
   const clauses=['book_id=?'],params=[bookId];
   for(const [column,value] of [['posting_date>=?',from],['posting_date<=?',to],['subject_code=?',subject]]){
     if(value){clauses.push(column);params.push(value);}
   }
+  if(after){
+    clauses.push('(posting_date,voucher_id,ordinal) > (?,?,?)');
+    params.push(...after);
+  }
   const rows=db.prepare(`SELECT * FROM gl_entry_projection WHERE ${clauses.join(' AND ')}
     ORDER BY posting_date,voucher_id,ordinal LIMIT ? OFFSET ?`).all(...params,limit+1,offset);
   return {items:rows.slice(0,limit).map(({line_json,...row})=>({...row,line:JSON.parse(line_json)})),
-    nextOffset:rows.length>limit?offset+limit:null};
+    nextCursor:rows.length>limit?JSON.stringify([rows[limit-1].posting_date,rows[limit-1].voucher_id,rows[limit-1].ordinal]):null,
+    nextOffset:!after&&rows.length>limit?offset+limit:null};
 }
 function register({db,tx,route,fail,audit,request},bookOf,perm,date){
   install(db,tx);
@@ -208,7 +213,15 @@ function register({db,tx,route,fail,audit,request},bookOf,perm,date){
     if(from&&to&&from>to)fail('Invalid date range');
     const offset=Number(q.get('offset')??0),limit=Number(q.get('limit')??100);
     if(!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>500)fail('Invalid page');
-    return entries(db,bookOf(ctx.params.id).id,{from,to,offset,limit,subject:q.get('subjectCode')});
+    let after=null;
+    if(q.has('cursor')){
+      if(q.has('offset')||q.get('cursor').length>512)fail('Invalid cursor');
+      try{after=JSON.parse(q.get('cursor'));}catch{fail('Invalid cursor');}
+      if(!Array.isArray(after)||after.length!==3||typeof after[0]!=='string'||
+        typeof after[1]!=='string'||!after[1]||!Number.isSafeInteger(after[2])||after[2]<0)fail('Invalid cursor');
+      date(after[0]);
+    }
+    return entries(db,bookOf(ctx.params.id).id,{from,to,offset,limit,after,subject:q.get('subjectCode')});
   },{perm:perm('view')});
   route('GET',root+'entries/export',ctx=>{
     const q=ctx.query,bookId=bookOf(ctx.params.id).id;

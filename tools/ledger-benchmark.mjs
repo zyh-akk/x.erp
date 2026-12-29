@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {install,entries,verify} from '../src/ledger-projection.js';
 
+const count=process.argv.includes('--large')?500000:10000;
 const dir=mkdtempSync(join(tmpdir(),'ledger-benchmark-'));
 const file=join(dir,'temporary.db');
 const db=new DatabaseSync(file),writer=new DatabaseSync(file);
@@ -19,8 +20,8 @@ try{
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE docs(col TEXT,id TEXT,data TEXT,PRIMARY KEY(col,id))');
   const insert=db.prepare("INSERT INTO docs VALUES('glVouchers',?,?)");
   tx(()=>{
-    for(let i=0;i<10000;i++){
-      const id=String(i).padStart(5,'0');
+    for(let i=0;i<count;i++){
+      const id=String(i).padStart(7,'0');
       insert.run(id,JSON.stringify({id,bookId:'b',periodId:'p',date:'2025-12-01',no:id,version:1,currency:'CNY',status:'posted',
         lines:[{subjectCode:'1001',debitCents:100,creditCents:0},{subjectCode:'4001',debitCents:0,creditCents:100}]}));
     }
@@ -30,16 +31,18 @@ try{
   install(db,tx,{onBatch:()=>batches++});
   const migrateMs=elapsed(start);
   assert.equal(verify(db).ok,true);
-  assert.equal(batches,40);
+  assert.equal(batches,Math.ceil(count/250));
   const durations=[];
-  let debit=0,credit=0;
-  for(let offset=0;offset<20000;offset+=100){
-    const t=performance.now(),page=entries(db,'b',{offset,limit:100});
+  let debit=0,credit=0,after=null;
+  for(let offset=0;offset<count*2;offset+=100){
+    const t=performance.now(),page=entries(db,'b',{after,limit:100});
+    assert.equal(page.items[0].voucher_id,String(offset/2).padStart(7,'0'));
+    after=JSON.parse(page.nextCursor);
     durations.push(elapsed(t));
     assert.equal(page.items.length,100);
     for(const row of page.items){debit+=row.debit_minor;credit+=row.credit_minor;}
   }
-  assert.equal(debit,1000000);
+  assert.equal(debit,count*100);
   assert.equal(credit,debit);
   durations.sort((a,b)=>a-b);
   const percentile=p=>durations[Math.ceil(p*durations.length)-1];
@@ -50,6 +53,6 @@ try{
   const blockedWriterMs=elapsed(before);
   db.exec('ROLLBACK');
   writer.exec('BEGIN IMMEDIATE;ROLLBACK');
-  console.log(JSON.stringify({rows:20000,batches,migrateMs,read100Ms:{p50:percentile(.5),p95:percentile(.95),p99:percentile(.99)},
+  console.log(JSON.stringify({rows:count*2,batches,migrateMs,read100Ms:{p50:percentile(.5),p95:percentile(.95),p99:percentile(.99)},
     peakRssKiB:process.resourceUsage().maxRSS,blockedWriterMs,debit,credit}));
 }finally{writer.close();db.close();rmSync(dir,{recursive:true,force:true});}

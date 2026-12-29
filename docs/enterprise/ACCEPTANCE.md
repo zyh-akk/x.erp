@@ -52,3 +52,7 @@ fcf9be87 的 [GitHub Actions 52571967529](https://github.com/zyh-akk/x.erp/actio
 ## A01 成本中心与模板
 
 测试 enterprise-centers.test.mjs 通过。跨账簿无效引用、只读越权、循环、重复、停用、版本冲突、历史部门映射预览、分摊尾差、停用后冲回和模板还原均验证。首轮扩展选择 123 项中 Java 工具路径缺失 1 项，设置 XERP_JAVA_HOME=/tmp/erp-jdk 后 node --test --test-concurrency=3 tests/{enterprise-*,gap-accounting*,i18n-*,audit-v2182-*,docker-package}.test.mjs 123/123。新浏览器步骤另验。成本中心和模板随 glBooks 备份，旧部门只提供匹配建议，新录入凭证冻结中心名称。模板从已记账普通凭证生成，套用后仍走草稿、审核、记账。分摊按万分比最大余数法，同余时按输入顺序。
+
+## D04 百万行增量
+
+node --test tests/enterprise-{projection,durability,export-boundaries}.test.mjs 5/5。node tools/ledger-benchmark.mjs --large 在临时 SQLite 完成 1000000 行 2000 批回填，17978.373 ms。100 行游标页 p50/p95/p99 为 0.556/1.533/2.689 ms，峰值 RSS 153952 KiB，主动设置写竞争 40 ms 超时实测 42.428 ms，借贷各 50000000 分。合成同日数据，不代表真实生产吞吐。

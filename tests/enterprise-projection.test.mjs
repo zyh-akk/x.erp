@@ -30,6 +30,11 @@ test('D02/K09 • legacy backfill, 20 retries, conflicting key, failure rollback
   assert.equal((await check()).ok,true);
   const page=await read('?limit=1');
   assert.equal(page.nextOffset,1);
+  const next=await read('?limit=1&cursor='+encodeURIComponent(page.nextCursor));
+  assert.equal(next.items[0].credit_minor,300);
+  assert.equal(next.nextCursor,null);
+  for(const q of ['?cursor=null','?cursor=wrong','?offset=1&cursor='+encodeURIComponent(page.nextCursor)])
+    assert.equal((await h.admin('GET',root+'/entries'+q)).status,400);
   assert.equal(page.items[0].voucher_id,v.id);
   assert.equal(page.items[0].debit_minor,300);
   assert.equal((await read('?limit=1&offset=1')).items[0].credit_minor,300);
