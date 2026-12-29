@@ -9,6 +9,7 @@
 !src/accounting.js
 !src/ledger-projection.js
 !src/ledger-store.js
+!src/cost-centers.js
 !src/agri-grain.js
 !src/ecommerce-analytics.js
 !src/ai-helper.js

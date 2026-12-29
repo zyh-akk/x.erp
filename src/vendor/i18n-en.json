@@ -17962,5 +17962,21 @@
   "现金差额": "Cash difference",
   "核对分类变化": "Review classification change",
   "涉及凭证": "Affected vouchers",
-  "确认分类": "Confirm classification"
+  "确认分类": "Confirm classification",
+  "成本中心": "Cost center",
+  "成本中心不存在": "Cost center not found",
+  "成本中心已停用": "Cost center disabled",
+  "成本中心编码或名称无效": "Invalid cost center code or name",
+  "成本中心编码或部门重复": "Duplicate cost center code or department",
+  "成本中心层级循环": "Circular cost center hierarchy",
+  "成本中心状态无效": "Invalid cost center status",
+  "请先停用下级成本中心": "Disable child centers first",
+  "维护成本中心": "Manage cost centers",
+  "成本分摊格式无效": "Invalid allocation format",
+  "成本分摊金额无效": "Invalid allocation amount",
+  "成本分摊比例无效": "Invalid allocation shares",
+  "请选择已记账的普通凭证": "Choose a posted manual journal",
+  "维护凭证模板": "Manage journal templates",
+  "导出部门映射": "Export department mapping",
+  "成本分摊": "Cost allocation"
 }

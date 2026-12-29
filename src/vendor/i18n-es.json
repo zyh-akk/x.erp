@@ -17962,5 +17962,21 @@
   "现金差额": "Diferencia de efectivo",
   "核对分类变化": "Revisar el cambio de clasificación",
   "涉及凭证": "Asientos afectados",
-  "确认分类": "Confirmar clasificación"
+  "确认分类": "Confirmar clasificación",
+  "成本中心": "Centro de costes",
+  "成本中心不存在": "Centro de costes no encontrado",
+  "成本中心已停用": "Centro de costes deshabilitado",
+  "成本中心编码或名称无效": "Código o nombre del centro no válido",
+  "成本中心编码或部门重复": "Código de centro o departamento duplicado",
+  "成本中心层级循环": "Jerarquía circular de centros de costes",
+  "成本中心状态无效": "Estado de centro no válido",
+  "请先停用下级成本中心": "Desactive los centros subordinados primero",
+  "维护成本中心": "Gestionar centros de costes",
+  "成本分摊格式无效": "Formato de reparto no válido",
+  "成本分摊金额无效": "Importe de reparto no válido",
+  "成本分摊比例无效": "Proporciones de reparto no válidas",
+  "请选择已记账的普通凭证": "Seleccione un asiento manual contabilizado",
+  "维护凭证模板": "Gestionar plantillas de asientos",
+  "导出部门映射": "Exportar asignaciones de departamento",
+  "成本分摊": "Reparto de costes"
 }

@@ -64,6 +64,20 @@ def run(base, api_only):
         page.wait_for_selector('#view >> text=报工记录 / 不良')
         page.evaluate("go('accounting')")
         page.wait_for_selector('[data-gl-close]',state='attached')
+        for code in ('C1','C2'):
+            page.click('#glCenters')
+            page.click('#centerAdd')
+            page.fill('#mform [name=code]',code)
+            page.fill('#mform [name=name]','Center '+code)
+            with page.expect_response(lambda r:r.url.endswith('/cost-centers') and r.request.method=='POST') as created:
+                page.click('#mOk')
+            assert created.value.ok, created.value.status
+            page.wait_for_selector('#mask.show',state='hidden')
+            page.wait_for_selector("#glCenters",state="attached")
+        page.click('#glVoucherNew')
+        page.wait_for_selector('#glLines details',state='attached')
+        assert page.locator('#glLines tr').first.locator('input[data-bps]').count()==2
+        page.evaluate('closeModal()')
         page.click('[data-gl-close]')
         page.wait_for_selector('text=确认结账',state='visible')
         with page.expect_response(lambda r:r.url.endswith('/close') and r.request.method=='POST') as closed:
@@ -93,6 +107,8 @@ def run(base, api_only):
         assert len(current)==1 and current[0]['id']==period['id'] and current[0]['status']=='closed'
         report=page.evaluate("url=>api('GET',url)",'/api/accounting/books/'+b['id']+'/report')
         assert report['debitCents']==report['creditCents']==12345
+        books=page.evaluate("()=>api('GET','/api/accounting/books')")
+        assert len(next(x for x in books if x['id']==b['id'])['costCenters'])==2
         assert not errors, errors
         browser.close()
         print('PASS: login, production, MES, posted opening, close, archive download, restore, re-login and control totals')

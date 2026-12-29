@@ -44,3 +44,11 @@ fcf9be87 的 [GitHub Actions 52571967529](https://github.com/zyh-akk/x.erp/actio
 ## 历史科目分类
 
 基于 7d5dbb57 执行 node --test --test-concurrency=3 tests/{enterprise-*,gap-accounting*,i18n-*,audit-v2182-accounting}.test.mjs 72/72。原探针 3/3。GET /api/accounting/subjects/:id/classification-preview?reportClass=expense 返回整个账簿已记账凭证按新旧规则的计算结果与受影响凭证 ID，预览不落账。已用科目改分类在 PUT 与旧 POST 两条入口均需最新 confirmWatermark，改动留存确认者、时间、规则版本、前后分类。并发新记账时旧确认返回 409。UI 新建要求选择分类，历史 API 为兼容原始探针仍接受未分类新科目，关账检查仍会阻断无规则的 6501。分类弹窗和 JSON 下载待浏览器专项。
+
+## 关账与整库浏览器恢复
+
+[7d5dbb57 的独立 CI](https://github.com/zyh-akk/x.erp/actions/runs/52572367248/job/162667518800) 和 565dc3cd 的 52572660183 通过。真实 Chromium 158 运行期初记账、关账、下载 SQLite、创建额外期间、上传临时归档、重新登录、检查仅还原原已关期间及借贷各 12345 分。生产和 MES 进入页签，未实际提交报工。
+
+## A01 成本中心与模板
+
+测试 enterprise-centers.test.mjs 通过。跨账簿无效引用、只读越权、循环、重复、停用、版本冲突、历史部门映射预览、分摊尾差、停用后冲回和模板还原均验证。首轮扩展选择 123 项中 Java 工具路径缺失 1 项，设置 XERP_JAVA_HOME=/tmp/erp-jdk 后 node --test --test-concurrency=3 tests/{enterprise-*,gap-accounting*,i18n-*,audit-v2182-*,docker-package}.test.mjs 123/123。新浏览器步骤另验。成本中心和模板随 glBooks 备份，旧部门只提供匹配建议，新录入凭证冻结中心名称。模板从已记账普通凭证生成，套用后仍走草稿、审核、记账。分摊按万分比最大余数法，同余时按输入顺序。

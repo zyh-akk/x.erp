@@ -5,7 +5,7 @@
 |编号|原文行|验收要求|实现或落点|测试或证据|状态|
 |---|---|---|---|---|---|
 |业务1|20|组织和权限 · 保留隔离。增加集团只读授权、公司树有效期和报表批次。普通公司用户不得看到兄弟公司|待定位|待建|待验|
-|业务2|21|科目和辅助核算 · 补有版本的科目属性与成本中心树。部门文本迁移成主数据 ID，保留历史名称|待定位|待建|待验|
+|业务2|21|科目和辅助核算 · 补有版本的科目属性与成本中心树。部门文本迁移成主数据 ID，保留历史名称|src/cost-centers.js|tests/enterprise-centers.test.mjs|映射预览与新行快照通过，历史迁移待确认|
 |业务3|22|凭证 · 保留原流程。企业模式禁直接改已过账事实，纠错追加反向分录和关联原因|待定位|待建|待验|
 |业务4|23|自动制证 · 明确发货、签收、开票、收款谁确认收入。按业务行跟踪，防止发货与开票重复计收入|待定位|待建|待验|
 |业务5|24|税价 · 保留金额核心，明确折扣、运费、退货和尾差顺序。税额计算、发票登记、税局接口分别验收|待定位|待建|待验|
@@ -77,7 +77,7 @@
 |D03|120|幂等收件、发件、重放及失败重试|src/ledger-projection.js|tests/enterprise-durability.test.mjs|本地总账部分通过|
 |D04|120|查询分页、导出、备份演练、压测|src/ledger-projection.js|tools/ledger-benchmark.mjs|已测 2 万行，单次导出见 enterprise-projection.test.mjs，异步待验|
 |S3|121|连续两期及一次跨年模拟对账，期初期末衔接。每个差额都有原单、科目、责任人和处理结果|待定位|待建|待验|
-|A01|121|成本中心、分配、凭证模板|待定位|待建|待验|
+|A01|121|成本中心、分配、凭证模板|src/cost-centers.js、src/index.html|tests/enterprise-centers.test.mjs|接口通过，UI 专项待验|
 |A02|121|往来开放项、账龄、银行调节|待定位|待建|待验|
 |A03|121|资产计划和处置|src/server.js|tests/enterprise-cases.test.mjs|直线折旧部分通过，处置凭证待验|
 |A04|121|年结、损益结转、预算|待定位|待建|待验|
@@ -110,3 +110,20 @@
 |K08|149|选两公司同码账簿，一家无账簿，另一家已关账。之后补账簿、重开、撤权 → 缺失时不可发布，重开使旧快照失效，撤权后不可下载原导出。报告水位可重现|待定位|待建|待验|
 |K09|150|同一业务键并发 20 次，另发一次同键不同金额，在写入中途模拟失败后重试 → 有效业务一次，异参冲突，失败无孤儿分录。重启和备份恢复后再次提交仍不重复|src/ledger-projection.js、src/gap-features.js|tests/enterprise-projection.test.mjs|凭证用例通过|
 |K10|151|预检通过后另一会话新增未记账凭证，同时请求关账 → 关账重验并拒绝，或凭证落在关账后被拒绝。禁止出现已关期新增有效未记账单据|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
+
+## 第十六节追加场景
+
+场景名由用户本轮明确确认。以下执行映射不是缺失的原始 Prompt 逐字副本。已有子用例不能替代整场景验收。
+
+|编号|来源|场景|实现入口|已知子测试|状态|
+|---|---|---|---|---|---|
+|K11|聊天|采购到付款|server.js、accounting.js|enterprise-cases K02|付款链待验|
+|K12|聊天|销售到收款|server.js、accounting.js|enterprise-cases K01|部分|
+|K13|聊天|制造闭环|server.js|production.test.mjs|待联验|
+|K14|聊天|委外加工|server.js|待补|待验|
+|K15|聊天|固定资产|server.js|enterprise-cases K04|处置待验|
+|K16|聊天|跨公司|portal.js|K07、K08 待补|待验|
+|K17|聊天|月结年结|accounting.js|enterprise-close|跨年待验|
+|K18|聊天|异常恢复|ledger-projection.js|enterprise-recovery、enterprise-durability|部分|
+|K19|聊天|历史迁移|server.js|b03-legacy-multiline-migration|部分|
+|K20|聊天|多用户并发|gap-features.js|enterprise-projection 单用户并发|多用户待验|
