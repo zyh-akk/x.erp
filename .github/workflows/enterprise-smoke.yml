@@ -1,0 +1,35 @@
+name: Enterprise browser smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/enterprise-smoke.yml"
+      - "tools/enterprise-smoke.py"
+      - "src/index.html"
+      - "src/accounting.js"
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.repository == 'zyh-akk/x.erp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: HTTP checks in an isolated ledger
+        run: python tools/enterprise-smoke.py --api-only
+      - name: Prepare browser
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Exercise UI in Chromium
+        run: python tools/enterprise-smoke.py
