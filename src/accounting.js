@@ -30,6 +30,7 @@ exports.createAccounting = function(d) {
   const bookOf=id=>get('glBooks',id)||fail('核算账簿不存在',404);
   const subjects=id=>list('glSubjects').filter(s=>s.bookId===id);
   function date(v){if(!isDate(v)||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)fail('日期不正确');return v;}
+  if(process.env.XERP_GL_PROJECTION==='1')require('./ledger-projection').register(d,bookOf,perm,date);
   function linesOf(book,raw){
     if(!Array.isArray(raw)||raw.length<2||raw.length>1000)fail('凭证需 2～1000 条分录');
     const out=raw.map(x=>{

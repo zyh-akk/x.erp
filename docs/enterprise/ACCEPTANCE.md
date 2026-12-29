@@ -11,3 +11,5 @@
 |S1 原任务书 03 节选测|10 文件 Node 24.24.0|59/59 通过|原 S0 生产页面 VM 夹具失败已修复|
 |S1 接口和页面脚本回归|node --test --test-concurrency=3 tests/{enterprise-*,production,mes-work-report-175,gap-accounting*,audit-v2182-accounting,feedback-batch6,i18n-*,four-feature-integration-ui,web-feedback-b5-gl-grain-fincat-171-173-174}.test.mjs|106/106 通过|与上一行有重叠。含写入竞态、现金流行分类、权限、恢复和多语种，未覆盖实际浏览器|
 |S1 凭证与发版回归|node --test tests/audit-v2182-workflows.test.mjs tests/codex-v310-audit-p2p3-proj-exp-io-sec.test.mjs|12/12 通过|修正测试用 DOM 将摘要错传为现金流活动的夹具，增加活动持久化断言。未发版时必须拒绝空清单，另用临时制品走完整校验。|
+|S1 扩大回归|隔离工作副本 254 个测试文件，Node 24，5 并发|1557 项，1531 通过、23 失败、3 跳过|包含随后修复的 P3-41 旧夹具，不能据此宣布全绿|
+|S2 D02/K09|XERP_GL_PROJECTION=1 node --test --test-concurrency=3 tests/{enterprise-*,docker-package,gap-accounting*,audit-v2182-accounting,feedback-batch6,audit-v2182-workflows,mes-work-report-175,production,i18n-*}.test.mjs|101/101 通过|含历史回填、同键 20 并发、异参冲突、第二行中断回滚、重试、重建、反记账、备份还原、重启及读路径切回。另跑原探针 3/3 通过|

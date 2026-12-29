@@ -7,6 +7,7 @@
 !src/currency.js
 !src/security-config.js
 !src/accounting.js
+!src/ledger-projection.js
 !src/agri-grain.js
 !src/ecommerce-analytics.js
 !src/ai-helper.js
