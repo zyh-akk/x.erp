@@ -13,6 +13,19 @@ exports.createAccounting = function(d) {
     const [code,name]=defaults[role];
     d.tx(()=>{if(!list('glSubjects').some(s=>s.bookId===book.id&&s.code===code))put('glSubjects',{id:uid(),bookId:book.id,code,name,role,enabled:true,parentCode:'',requiredAux:[],version:1});book.rules[role]=code;book.version++;put('glBooks',book);});
   }
+  const RULE='gl-2026.12.1';
+  const activities=['operating','investing','financing'];
+  function reportClass(b,old,book){
+    const value=b.reportClass??old?.reportClass??'';
+    if(value!==''&&!['asset','liability','equity','revenue','cost','expense'].includes(value))fail('报表分类无效');
+    if(value!==(old?.reportClass||'')){
+      if(old?.role)fail('系统科目不可覆盖分类');
+      const cutoff=list('glPeriods').filter(p=>p.bookId===book.id&&p.status==='closed').map(p=>p.end).sort().at(-1);
+      if(old&&cutoff&&list('glVouchers').some(v=>v.bookId===book.id&&v.date<=cutoff&&v.status==='posted'&&
+        v.lines.some(l=>l.subjectCode===old.code)))fail('已结账科目不可重分类',409);
+    }
+    return value;
+  }
   const perm = action => ctx => ctx.perms.has('finance')?'finance':'gl.'+action;
   const bookOf=id=>get('glBooks',id)||fail('核算账簿不存在',404);
   const subjects=id=>list('glSubjects').filter(s=>s.bookId===id);
@@ -27,7 +40,8 @@ exports.createAccounting = function(d) {
       const aux={};for(const key of ['customerId','supplierId','projectId','department','warehouseId','accountId'])if(x.aux?.[key])aux[key]=str(x.aux[key],80);
       for(const key of subject.requiredAux||[])if(!aux[key])fail('科目 '+subject.code+' 缺少辅助核算 '+key);
       for(const [key,col] of [['customerId','customers'],['supplierId','suppliers'],['projectId','projects'],['warehouseId','warehouses'],['accountId','accounts']])if(aux[key]&&!get(col,aux[key]))fail('辅助核算对象不存在：'+key);
-      return {id:uid(),subjectCode:subject.code,subjectName:subject.name,debitCents:debit,creditCents:credit,summary:str(x.summary,200),aux};
+      if(x.cashActivity&&!activities.includes(x.cashActivity))fail('现金流活动分类无效');
+      return {id:uid(),...(x.cashActivity?{cashActivity:x.cashActivity}:{}),subjectCode:subject.code,subjectName:subject.name,debitCents:debit,creditCents:credit,summary:str(x.summary,200),aux};
     });
     const dr=out.reduce((a,x)=>a+BigInt(x.debitCents),0n),cr=out.reduce((a,x)=>a+BigInt(x.creditCents),0n);if(dr!==cr||dr>BigInt(Number.MAX_SAFE_INTEGER))fail('凭证借贷不平衡或金额超限');return out;
   }
@@ -65,7 +79,7 @@ exports.createAccounting = function(d) {
     const parentCode=str(b.parentCode??old?.parentCode,30);if(parentCode&&(parentCode===code||!code.startsWith(parentCode)||!subjects(book.id).some(s=>s.code===parentCode)))fail('上级科目错误');
     if(parentCode&&list('glVouchers').some(v=>v.bookId===book.id&&v.status!=='cancelled'&&v.lines.some(l=>l.subjectCode===parentCode)))fail('上级科目已用于凭证（含停用状态），不能改为非末级科目');
     const requiredAux=b.requiredAux||old?.requiredAux||[];if(!Array.isArray(requiredAux)||requiredAux.some(k=>!['customerId','supplierId','projectId','department','warehouseId','accountId'].includes(k)))fail('辅助核算配置错误');
-    const s={id:old?.id||uid(),bookId:book.id,code,name:str(b.name,80),role:old?.role||'',parentCode,requiredAux,enabled:b.enabled!==false,version:(old?.version||0)+1};put('glSubjects',s);return s;
+    const s={id:old?.id||uid(),bookId:book.id,code,reportClass:reportClass(b,old,book),name:str(b.name,80),role:old?.role||'',parentCode,requiredAux,enabled:b.enabled!==false,version:(old?.version||0)+1};put('glSubjects',s);return s;
   }),{perm:perm('edit')});
   route('PUT','/api/accounting/subjects/:id',ctx=>request(ctx,'gl-subject-edit:'+ctx.params.id,()=>{
     const old=get('glSubjects',ctx.params.id)||fail('科目不存在',404),book=bookOf(old.bookId),b=ctx.body||{};checkVersion(old,b);
@@ -79,7 +93,7 @@ exports.createAccounting = function(d) {
     if(!Array.isArray(requiredAux)||requiredAux.some(k=>!['customerId','supplierId','projectId','department','warehouseId','accountId'].includes(k)))fail('辅助核算配置错误');
     const enabled=b.enabled!==undefined?!!b.enabled:old.enabled!==false;
     if(enabled&&!old.enabled&&subjects(book.id).some(c=>c.parentCode===old.code)&&list('glVouchers').some(v=>v.bookId===book.id&&v.status!=='cancelled'&&v.lines.some(l=>l.subjectCode===old.code)))fail('该科目已有历史凭证且存在子科目，不能重新启用为非末级科目',409);
-    const s={...old,name,parentCode,requiredAux,enabled,version:(old.version||0)+1};put('glSubjects',s);audit(ctx,'编辑科目',`${s.code} ${s.name}`);return s;
+    const s={...old,reportClass:reportClass(b,old,book),name,parentCode,requiredAux,enabled,version:(old.version||0)+1};put('glSubjects',s);audit(ctx,'编辑科目',`${s.code} ${s.name}`);return s;
   }),{perm:perm('edit')});
   route('POST','/api/accounting/subjects/batch-toggle',ctx=>request(ctx,'gl-subject-batch',()=>{
     const b=ctx.body||{},book=bookOf(b.bookId),ids=Array.isArray(b.ids)?[...new Set(b.ids.map(x=>str(x,64)).filter(Boolean))]:[],enabled=!!b.enabled;
@@ -314,14 +328,23 @@ exports.createAccounting = function(d) {
   }
   route('GET','/api/accounting/books/:id/statements',ctx=>statements(bookOf(ctx.params.id),ctx.query),{perm:perm('view')});
   function statements(book,q){
-    const r=report(book,q),subMap=new Map(subjects(book.id).map(s=>[s.code,s]));
+    if(q.get('subjectCode'))fail('财务报表必须使用完整账簿');
+    const r=report(book,q);
+    const closed=list('glPeriods').find(p=>p.bookId===book.id&&p.status==='closed'&&p.start===r.from&&p.end===r.to);
+    return closed?.closing?.snapshot || calculate(book,r,subjects(book.id),list('glVouchers').filter(v=>
+      v.bookId===book.id&&v.status==='posted'&&(!r.to||v.date<=r.to)));
+  }
+  function calculate(book,r,chart,posted){
+    const subMap=new Map(chart.map(s=>[s.code,s]));
+    const classify=(type,pred)=>code=>subMap.get(code)?.reportClass
+      ? subMap.get(code).reportClass===type : pred(code);
     const roleOf=code=>subMap.get(code)?.role||'';
-    const isRev=c=>roleOf(c)==='revenue'||/^6[013]/.test(c);
-    const isCost=c=>roleOf(c)==='cogs'||/^64/.test(c);
-    const isExp=c=>roleOf(c)==='expense'||/^6[678]/.test(c);
-    const isAsset=c=>['cash','bank','receivable','prepay','advance','inventory','accumDep','inventoryVariance','wip'].includes(roleOf(c))||/^[15]/.test(c);
-    const isLiab=c=>['payable','preReceipt','otherPayable','inputTax','outputTax'].includes(roleOf(c))||/^2/.test(c);
-    const isEq=c=>roleOf(c)==='equity'||/^[34]/.test(c);
+    const isRev=classify('revenue',c=>roleOf(c)==='revenue'||/^6[013]/.test(c));
+    const isCost=classify('cost',c=>roleOf(c)==='cogs'||/^64/.test(c));
+    const isExp=classify('expense',c=>roleOf(c)==='expense'||/^6[678]/.test(c));
+    const isAsset=classify('asset',c=>['cash','bank','receivable','prepay','advance','inventory','accumDep','inventoryVariance','wip'].includes(roleOf(c))||/^[15]/.test(c));
+    const isLiab=classify('liability',c=>['payable','preReceipt','otherPayable','inputTax','outputTax'].includes(roleOf(c))||/^2/.test(c));
+    const isEq=classify('equity',c=>roleOf(c)==='equity'||/^[34]/.test(c));
     const pick=(pred,fn)=>r.rows.filter(x=>pred(x.subjectCode)).map(x=>({code:x.subjectCode,name:x.subjectName,amountCents:fn(x)})).filter(x=>x.amountCents!==0);
     // 1. 利润表（本期发生额：收入贷-借，成本/费用借-贷）
     const revItems=pick(isRev,x=>x.creditCents-x.debitCents);
@@ -337,21 +360,39 @@ exports.createAccounting = function(d) {
     if(retainedCents!==0)equities.push({code:'4104',name:'未分配利润（本期及累计损益）',amountCents:retainedCents});
     const totalAssetsCents=assets.reduce((a,x)=>a+x.amountCents,0),totalLiabilitiesCents=liabilities.reduce((a,x)=>a+x.amountCents,0),totalEquityCents=equities.reduce((a,x)=>a+x.amountCents,0);
     // 3. 现金流量表（按已记账凭证中 1001/1002 货币资金科目发生额归类）
-    const cashCodes=new Set(subjects(book.id).filter(s=>['cash','bank'].includes(s.role)||s.code.startsWith('1001')||s.code.startsWith('1002')).map(s=>s.code));
+    const unmappedSubjects=[],ambiguousMappings=[],cashflowUnassigned=[];
+    const codes=new Map();
+    for(const v of posted)for(const l of v.lines){
+      if(!codes.has(l.subjectCode))codes.set(l.subjectCode,new Set());
+      codes.get(l.subjectCode).add(v.id);
+    }
+    for(const [code,ids] of codes){
+      const n=[isRev,isCost,isExp,isAsset,isLiab,isEq].filter(fn=>fn(code)).length;
+      if(n!==1)(n?ambiguousMappings:unmappedSubjects).push({code,voucherIds:[...ids]});
+    }
+    const cashCodes=new Set(chart.filter(s=>['cash','bank'].includes(s.role)||s.code.startsWith('1001')||s.code.startsWith('1002')).map(s=>s.code));
     const from=r.from,to=r.to;
     let openingCashCents=0,opInCents=0,opOutCents=0,invInCents=0,invOutCents=0,finInCents=0,finOutCents=0;
-    for(const v of list('glVouchers').filter(v=>v.bookId===book.id&&v.status==='posted'&&(!to||v.date<=to))){
+    for(const v of posted){
       const cashLines=v.lines.filter(l=>cashCodes.has(l.subjectCode));if(!cashLines.length)continue;
       const netCash=cashLines.reduce((a,l)=>a+l.debitCents-l.creditCents,0);
-      if(from&&v.date<from){openingCashCents+=netCash;continue;}
+      if(v.kind==='opening'||(from&&v.date<from)){openingCashCents+=netCash;continue;}
       const others=v.lines.filter(l=>!cashCodes.has(l.subjectCode));
       if(!others.length)continue;
       // Only distribute the actual cash portion. Internal cash transfers cancel.
       const buckets=[0,0,0];
       for(const l of others){
-        const k=l.subjectCode.startsWith('16')?1:isEq(l.subjectCode)||l.subjectCode.startsWith('20')?2:0;
+        const code=l.subjectCode;
+        const k=l.cashActivity?activities.indexOf(l.cashActivity)
+          : /^1[56]/.test(code)?1:isEq(code)||/^(2001|2501|2502)/.test(code)?2
+          : isRev(code)||isCost(code)||isExp(code)||/^(11|12|14|22|50)/.test(code)?0:-1;
+        if(k<0){
+          cashflowUnassigned.push({voucherId:v.id,lineId:l.id,code,amountCents:l.creditCents-l.debitCents});
+          continue;
+        }
         buckets[k]+=l.creditCents-l.debitCents;
       }
+      if(cashflowUnassigned.at(-1)?.voucherId===v.id)continue;
       for(const sign of [1,-1]){
         const amounts=buckets.map(n=>Math.max(0,n*sign)),sum=amounts.reduce((n,x)=>n+x,0);
         if(!sum)continue;
@@ -367,17 +408,52 @@ exports.createAccounting = function(d) {
     }
     const netCashIncreaseCents=(opInCents-opOutCents)+(invInCents-invOutCents)+(finInCents-finOutCents);
     return {
+      ruleVersion:RULE,unmappedSubjects,ambiguousMappings,cashflowUnassigned,
+      balanceDifferenceCents:totalAssetsCents-totalLiabilitiesCents-totalEquityCents,
+      cashDifferenceCents:r.rows.filter(x=>cashCodes.has(x.subjectCode)).reduce((a,x)=>a+x.balanceCents,0)-openingCashCents-netCashIncreaseCents,
       bookId:book.id,bookName:book.name,currency:book.currency,from,to,
       income:{revItems,costItems,expItems,revenueCents,costCents,grossProfitCents,expenseCents,netProfitCents},
       balance:{assets,liabilities,equities,totalAssetsCents,totalLiabilitiesCents,totalEquityCents,balanced:totalAssetsCents===totalLiabilitiesCents+totalEquityCents},
       cashflow:{openingCashCents,opInCents,opOutCents,opNetCents:opInCents-opOutCents,invInCents,invOutCents,invNetCents:invInCents-invOutCents,finInCents,finOutCents,finNetCents:finInCents-finOutCents,netCashIncreaseCents,endingCashCents:openingCashCents+netCashIncreaseCents}
     };
   }
+  function precheck(p,book){
+    const q=new URLSearchParams({from:p.start,to:p.end});
+    const vouchers=list('glVouchers').filter(v=>v.bookId===book.id&&v.date<=p.end&&v.status!=='cancelled');
+    const events=list('glEvents').filter(e=>e.date>=book.startDate&&e.date<=p.end)
+      .map(e=>[e.id,get('glMappings',hash([book.id,e.id]))?.status||'pending']);
+    const r=report(book,q),chart=subjects(book.id);
+    const snapshot=calculate(book,r,chart,vouchers.filter(v=>v.status==='posted'));
+    const blockingIssues=[];
+    function block(code,ids,hint){
+      if(ids.length)blockingIssues.push({code,count:ids.length,sampleIds:ids.slice(0,10),hint});
+    }
+    block('PENDING',vouchers.filter(v=>['draft','approved'].includes(v.status)).map(v=>v.id),'期间存在未记账凭证');
+    block('EVENT',events.filter(([,state])=>!['done','superseded'].includes(state)).map(([id])=>id),'存在待生成或异常业务事件');
+    block('UNMAPPED',snapshot.unmappedSubjects.map(x=>x.code),'请指定科目报表分类');
+    block('AMBIGUOUS',snapshot.ambiguousMappings.map(x=>x.code),'科目存在多个报表分类');
+    block('CASH_ACTIVITY',snapshot.cashflowUnassigned.map(x=>x.voucherId),'请核对现金流活动分类');
+    const totals={trialBalanceCents:r.trialBalanceCents,debitCents:r.debitCents,creditCents:r.creditCents,
+      balanceDifferenceCents:snapshot.balanceDifferenceCents,cashDifferenceCents:snapshot.cashDifferenceCents};
+    if(!Object.values(totals).every(Number.isSafeInteger))block('OVERFLOW',[p.id],'金额超出安全整数范围');
+    if(totals.trialBalanceCents)block('TRIAL',[p.id],'试算不平衡');
+    if(totals.balanceDifferenceCents)block('BALANCE',[p.id],'资产负债表不平衡');
+    if(totals.cashDifferenceCents)block('CASH',[p.id],'现金流量表勾稽不平');
+    const sourceWatermark=hash([RULE,book.version,p.version,chart,vouchers,events]);
+    return {periodVersion:p.version,ruleVersion:RULE,sourceWatermark,blockingIssues,warnings:[],totals,snapshot};
+  }
+  route('GET','/api/accounting/periods/:id/precheck',ctx=>{
+    const p=get('glPeriods',ctx.params.id)||fail('期间不存在',404);
+    if(p.status!=='open')fail('期间已关闭',409);
+    return precheck(p,bookOf(p.bookId));
+  },{perm:perm('view')});
   route('POST','/api/accounting/periods/:id/close',ctx=>request(ctx,'gl-close:'+ctx.params.id,()=>{
     const p=get('glPeriods',ctx.params.id)||fail('期间不存在',404),book=bookOf(p.bookId);checkVersion(p,ctx.body);if(p.status!=='open')fail('期间已关闭');
-    if(list('glVouchers').some(v=>v.bookId===book.id&&v.periodId===p.id&&['draft','approved'].includes(v.status)))fail('期间存在未记账凭证',409);
-    for(const e of list('glEvents').filter(e=>e.date>=book.startDate&&e.date<=p.end)){const map=get('glMappings',hash([book.id,e.id]));if(!map||!['done','superseded'].includes(map.status))fail('存在待生成或异常业务事件',409);}
-    const r=report(book,new URLSearchParams({to:p.end}));if(r.balanceCents!==0)fail('试算不平衡',409);
+    const check=precheck(p,book);
+    if(check.blockingIssues.length)fail(check.blockingIssues[0].hint,409,{blockingIssues:check.blockingIssues});
+    if(ctx.body.sourceWatermark!==undefined&&ctx.body.sourceWatermark!==check.sourceWatermark)
+      fail('预检后账簿已变化，请重新核对',409,{code:'STALE_PRECHECK'});
+    p.closing=check;
     p.status='closed';p.version++;p.closedBy=ctx.user.id;p.closedAt=new Date().toISOString();put('glPeriods',p);audit(ctx,'期间结账',book.code+' '+p.end);return p;
   }),{perm:perm('close')});
   route('POST','/api/accounting/periods/:id/unclose',ctx=>request(ctx,'gl-unclose:'+ctx.params.id,()=>{
@@ -386,6 +462,7 @@ exports.createAccounting = function(d) {
     if(p.status!=='closed')fail('当前期间未结账，无需反结账',409);
     const laterClosed=list('glPeriods').find(x=>x.bookId===book.id&&x.status==='closed'&&x.start>p.end);
     if(laterClosed)fail(`请按倒序反结账：后续期间 ${laterClosed.start}～${laterClosed.end} 仍处于已结账状态`,409);
+    delete p.closing;
     p.status='open';p.version++;p.reopenedBy=ctx.user.id;p.reopenedAt=new Date().toISOString();put('glPeriods',p);
     audit(ctx,'期间反结账',`${book.code} ${p.start}～${p.end}${ctx.body?.reason?' · '+str(ctx.body.reason,120):''}`);return p;
   }),{admin:true});

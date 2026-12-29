@@ -25,7 +25,7 @@ async function language(c,value='en'){c.XerpI18n=createI18n({catalog});await c.X
 function action(c,name){const line=html.split('\n').find(s=>s.startsWith('  '+name+': '));assert.ok(line,name);return run(c,'('+line.trim().slice(name.length+2).replace(/,$/,'')+')');}
 
 test('merged settings render both language and FX controls; saving language retains FX and saving FX sends only its explicit payload',async()=>{
- const {c,nodes,storage}=context();await language(c);
+ const {c,nodes,storage}=context({captureDirtySettingsSnapshot:()=>null,current:()=> 'settings',loadNetworkIpv6Setting:async()=>{}});await language(c);
  run(c,slice('function pageSettings()','/* ---------- 打印模板设置 ---------- */'));c.pageSettings();
  const markup=nodes['#setBody'].innerHTML;for(const id of ['sLanguage','fxPurchase','fxSales','fxRate','fxSave'])assert.ok(markup.includes('id="'+id+'"'),id);
  assert.equal((markup.match(/id="fxPurchase"[\s\S]*?<\/select>/)[0].match(/<option /g)||[]).length,10);

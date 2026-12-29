@@ -65,12 +65,12 @@
 |B02|118|执行选测及全量测试并分类失败|docs/enterprise/BASELINE.md|ACCEPTANCE.md|已记录|
 |B03|118|用临时库回放三笔凭证，录制前端报工、备份恢复和关账路径|docs/enterprise/BASELINE.md|ACCEPTANCE.md|部分|
 |S1|119|三笔样例按预期处理，试算、报表、现金与未映射全部检查。相同输入和规则版本可复算。既有测试无新增失败|待定位|待建|待验|
-|F01|119|期初现金|待定位|待建|待验|
-|F02|119|长期借款|待定位|待建|待验|
-|F03|119|未映射阻断|待定位|待建|待验|
-|F04|119|抽取无副作用的报表计算函数，新增关账预检和规则版本|待定位|待建|待验|
-|T01|119|修复生产页面夹具及浏览器冒烟|待定位|待建|待验|
-|F05|119|测试通用权限与细分权限的组合|待定位|待建|待验|
+|F01|119|期初现金|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
+|F02|119|长期借款|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
+|F03|119|未映射阻断|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
+|F04|119|抽取无副作用的报表计算函数，新增关账预检和规则版本|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
+|T01|119|修复生产页面夹具及浏览器冒烟|src/index.html|tests/production.test.mjs + tools/enterprise-smoke.py|VM 通过，浏览器阻塞|
+|F05|119|测试通用权限与细分权限的组合|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
 |S2|120|故障注入后重试无重复，投影重建差异为零。新旧读路径可切换，记录 p50/p95/p99、内存及锁等待|待定位|待建|待验|
 |D01|120|抽事务和数据访问|待定位|待建|待验|
 |D02|120|建分录投影和版本迁移|待定位|待建|待验|
@@ -109,4 +109,4 @@
 |K07|148|同币种全资母子公司，内部赊销 1,000，成本 700，期末仍有 40% 未对外售出，忽略税费 → 往来双边抵销 1,000，内部销售抵销 1,000，存货未实现利润 120。任何一侧缺单都列入差异，原账不变|待定位|待建|待验|
 |K08|149|选两公司同码账簿，一家无账簿，另一家已关账。之后补账簿、重开、撤权 → 缺失时不可发布，重开使旧快照失效，撤权后不可下载原导出。报告水位可重现|待定位|待建|待验|
 |K09|150|同一业务键并发 20 次，另发一次同键不同金额，在写入中途模拟失败后重试 → 有效业务一次，异参冲突，失败无孤儿分录。重启和备份恢复后再次提交仍不重复|待定位|待建|待验|
-|K10|151|预检通过后另一会话新增未记账凭证，同时请求关账 → 关账重验并拒绝，或凭证落在关账后被拒绝。禁止出现已关期新增有效未记账单据|待定位|待建|待验|
+|K10|151|预检通过后另一会话新增未记账凭证，同时请求关账 → 关账重验并拒绝，或凭证落在关账后被拒绝。禁止出现已关期新增有效未记账单据|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|

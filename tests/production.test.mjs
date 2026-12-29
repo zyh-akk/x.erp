@@ -353,6 +353,8 @@ test('前端脚本可解析，生产列表和 BOM 建单入口无需激活', asy
   assert.match(html, /function pageProduction\(/); assert.match(html, /function productionNew\(/); assert.doesNotMatch(html, /hasFeat\(['"]production['"]\)|生产制造是付费模块|请联系管理员激活生产制造功能/);
   const view = {innerHTML:''}; let list, form;
   const context = vm.createContext({
+    ui:{}, tabs:(key,items)=>items.map(([,label])=>label).join(' '),
+    prodSearchOpts:rows=>rows.map(p=>[p.id,p.sku+' '+p.name]),
     db:{productionOrders:[], products:[{id:'finished', sku:'F1', name:'成品', unit:'个', bom:[{name:'原料', qty:1}]}], projects:[], settings:{features:[]}},
     META:{defaultWh:'w1'}, $:() => view, can:() => true, canCost:() => false,
     hasFeat:() => { throw new Error('生产入口不应查询激活状态'); },
