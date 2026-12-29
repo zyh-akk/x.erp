@@ -25376,7 +25376,30 @@ function uxBankPicker(s,r,id){
  const draw=()=>{const q=$('#uxBankSearch').value.trim().toLowerCase();$('#uxBankRows').innerHTML=flows.filter(f=>[f.date,f.ref||'',f.note||'',f.amount].join(' ').toLowerCase().includes(q)).map(f=>`<tr><td><input type="checkbox" data-bank-flow="${esc(f.id)}" ${selected.has(f.id)?'checked':''}></td><td>${esc(f.date)}${candidates.has(f.id)?' · 候选':''}</td><td>${esc(f.ref||'手动收支')} ${esc(f.note||'')}</td><td>${money(f.amount,f.currency||'CNY')}${f.currency&&f.currency!=='CNY'?'<div class="sub-t">折合 '+money(f.baseAmount,'CNY')+'</div>':''}</td></tr>`).join('')||'<tr><td colspan="4">没有可用匹配流水</td></tr>';$$('[data-bank-flow]').forEach(x=>x.onchange=()=>{if(x.checked)selected.add(x.dataset.bankFlow);else selected.delete(x.dataset.bankFlow);summary();});summary();};$('#uxBankSearch').oninput=draw;$('#uxBankClear').onclick=()=>{selected.clear();draw();};draw();
 }
 async function uxBankView(id){
- const s=await api('GET','/api/bank-statements/'+id+'?summary=1');openModal(modalHead('账单勾对 · '+(s.name||s.createdAt))+'<div class="m-body"><p>每笔内部流水只能匹配一条渠道记录，可合并多笔流水匹配同一渠道金额。</p>'+s.rows.map((r,k)=>`<p>${esc(r.date)} ${esc(r.externalId)} ${r.type==='income'?'收入':'支出'} ${money(r.amountCents/100)} · ${esc(r.status)}<button class="btn" data-bank-match="${k}">选择匹配流水</button></p>`).join('')+'</div>','lg');$$('[data-bank-match]').forEach(b=>b.onclick=async()=>{const row=s.rows[+b.dataset.bankMatch];try{const detail=await api('GET','/api/bank-statements/'+id+'?rowId='+encodeURIComponent(row.id));uxBankPicker(detail,detail.rows[0],id);}catch(e){toast(e.message,'error');}});
+ const s=await api('GET','/api/bank-statements/'+id+'?summary=1');openModal(modalHead('账单勾对 · '+(s.name||s.createdAt))+'<div class="m-body"><button class="btn" id="bankReport">余额调节表</button><p>每笔内部流水只能匹配一条渠道记录，可合并多笔流水匹配同一渠道金额。</p>'+s.rows.map((r,k)=>`<p>${esc(r.date)} ${esc(r.externalId)} ${r.type==='income'?'收入':'支出'} ${money(r.amountCents/100)} · ${esc(r.status)}<button class="btn" data-bank-match="${k}">选择匹配流水</button></p>`).join('')+'</div>','lg');$$('[data-bank-match]').forEach(b=>b.onclick=async()=>{const row=s.rows[+b.dataset.bankMatch];try{const detail=await api('GET','/api/bank-statements/'+id+'?rowId='+encodeURIComponent(row.id));uxBankPicker(detail,detail.rows[0],id);}catch(e){toast(e.message,'error');}});
+ $('#bankReport').onclick=()=>formModal({title:'余额调节表',fields:[
+   {n:'from',l:'开始日期',type:'date',req:1,def:s.rows.map(r=>r.date).sort()[0]},
+   {n:'to',l:'结束日期',type:'date',req:1,def:today()},
+   {n:'bankOpening',l:'银行期初余额',req:1},{n:'bookOpening',l:'账面期初余额',req:1}
+ ],onSubmit:async v=>{
+   const q=new URLSearchParams({from:v.from,to:v.to});
+   for(const k of ['bankOpening','bookOpening']){
+     const raw=String(v[k]).trim();
+     if(!/^-?\d+(\.\d{1,2})?$/.test(raw))return toast('金额格式错误','error');
+     q.set(k,(raw.startsWith('-')?-1:1)*pmYuanCents(raw.replace(/^-/,'')||'0'));
+   }
+   const r=await api('GET','/api/bank-statements/'+id+'/reconciliation?'+q);
+   const amounts=[['银行期末余额',r.bankClosing],['账面期末余额',r.bookClosing],
+     ['银行调整后余额',r.adjustedBank],['账面调整后余额',r.adjustedBook],['差额',r.difference]];
+   openModal(modalHead('余额调节表')+'<div class="m-body"><p>'+esc(r.from)+' – '+esc(r.to)+' · CNY · '+
+     (r.reconciled?'已勾对':'待复核')+'</p>'+amounts.map(([l,n])=>'<p>'+l+' '+money(n/100)+'</p>').join('')+
+     [['银行未匹配',r.unmatchedBank],['账面未匹配',r.unmatchedBook]].map(([label,rows])=>
+       '<details><summary>'+label+' ('+rows.length+')</summary>'+rows.map(x=>'<p>'+esc(x.date)+' · '+esc(x.externalId||x.id)+' · '+
+       money((x.type==='income'?1:-1)*x.amountCents/100)+'</p>').join('')+'</details>').join('')+
+     '<button class="btn" id="bankExport">导出 JSON</button></div>');
+   $('#bankExport').onclick=()=>saveFile('reconciliation-'+r.to+'.json','application/json',JSON.stringify(r,null,2));
+ }});
+
 }
 
 /* ================= Inventory tasks and transfer workflow ================= */

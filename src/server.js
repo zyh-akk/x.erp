@@ -26286,6 +26286,48 @@ route('GET','/api/bank-statements/:id',ctx=>{
     return {...r,availableFlows,candidates:availableFlows.filter(f=>gap.money.cents(f.baseAmount)===r.amountCents&&f.date===r.date)};
   })};
 },{perm:'finance'});
+// Reconcile all statements of one account, independent of import batches.
+// Opening balances are supplied in CNY cents and never written to the account.
+route('GET','/api/bank-statements/:id/reconciliation',ctx=>{
+  const statement=get('bankStatements',ctx.params.id)||fail('账单不存在',404);
+  const account=statement.account;
+  const from=ctx.query.get('from'),to=ctx.query.get('to');
+  const valid=s=>typeof s==='string'&&isDate(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  if(!valid(from)||!valid(to)||from>to||to>today())fail('Invalid reconciliation dates');
+  function opening(k){
+    const s=ctx.query.get(k);
+    if(!s||! /^-?\d+$/.test(s)||!Number.isSafeInteger(Number(s)))fail('Invalid opening cents');
+    return Number(s);
+  }
+  const bankOpening=opening('bankOpening'),bookOpening=opening('bookOpening');
+  const inside=r=>r.date>=from&&r.date<=to;
+  const bank=list('bankStatements').filter(s=>s.account===account).flatMap(s=>s.rows.filter(inside));
+  const book=list('finance').filter(f=>f.account===account&&!f.nonCash&&inside(f)&&['income','expense'].includes(f.type))
+    .map(f=>({id:f.id,date:f.date,type:f.type,amountCents:uxStatementFlowCents(f)}));
+  const byId=new Map(book.map(f=>[f.id,f]));
+  const matched=new Set(),unmatchedBank=[],review=[];
+  function sum(rows){
+    const value=rows.reduce((n,r)=>n+(r.type==='income'?1n:-1n)*BigInt(r.amountCents),0n);
+    if(!Number.isSafeInteger(Number(value)))fail('Amount overflow',409);
+    return Number(value);
+  }
+  for(const row of bank){
+    if(!row.matches?.length){unmatchedBank.push(row);continue;}
+    const flows=row.matches.map(id=>byId.get(id));
+    if(flows.some(f=>!f||matched.has(f.id)||f.type!==row.type)||sum(flows)!==sum([row])){
+      review.push(row.id);
+      unmatchedBank.push(row);
+    }else for(const f of flows)matched.add(f.id);
+  }
+  const unmatchedBook=book.filter(f=>!matched.has(f.id));
+  const bankClosing=bankOpening+sum(bank),bookClosing=bookOpening+sum(book);
+  const adjustedBank=bankClosing+sum(unmatchedBook),adjustedBook=bookClosing+sum(unmatchedBank);
+  const difference=adjustedBank-adjustedBook;
+  if(![bankClosing,bookClosing,adjustedBank,adjustedBook,difference].every(Number.isSafeInteger))fail('Amount overflow',409);
+  return {account,from,to,currency:'CNY',bankOpening,bookOpening,bankClosing,bookClosing,
+    adjustedBank,adjustedBook,difference,unmatchedBank,unmatchedBook,review,
+    reconciled:!difference&&!unmatchedBank.length&&!unmatchedBook.length};
+},{perm:'finance'});
 route('POST','/api/bank-statements/:id/match',ctx=>gap.request(ctx,'bank-statement-match:'+ctx.params.id,()=>{
   const s=get('bankStatements',ctx.params.id)||fail('账单不存在',404);uxVersion(s,ctx.body);const r=s.rows.find(x=>x.id===ctx.body.rowId)||fail('账单行不存在',404);
   const ids=ctx.body.financeIds;if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length>100)fail('匹配流水不正确');

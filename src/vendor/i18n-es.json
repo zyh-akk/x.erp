@@ -17981,5 +17981,13 @@
   "成本分摊": "Reparto de costes",
   "往来账龄": "Antigüedad de saldos",
   "没有匹配的收付款": "Sin pago coincidente",
-  "撤销核销": "Revertir conciliación"
+  "撤销核销": "Revertir conciliación",
+  "余额调节表": "Conciliación bancaria",
+  "银行期初余额": "Saldo bancario inicial",
+  "银行期末余额": "Saldo bancario final",
+  "银行调整后余额": "Saldo bancario ajustado",
+  "账面调整后余额": "Saldo contable ajustado",
+  "银行未匹配": "Movimientos bancarios pendientes",
+  "账面未匹配": "Movimientos contables pendientes",
+  "金额格式错误": "Formato de importe incorrecto"
 }

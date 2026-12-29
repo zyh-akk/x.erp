@@ -12,7 +12,7 @@
 |业务6|25|报表 · 改造分类与行次映射，支持来源下钻、上期数、累计数、版本锁定和未分类告警|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|部分，上期与累计仍待验|
 |业务7|26|结账 · 独立设计期间锁和损益结转。避免结转凭证把经营利润冲成零|待定位|待建|待验|
 |业务8|27|收付核销 · 增加开放项及分配流水。核销后可逆、按截止日重算账龄，与总账逐客户对平|src/open-items.js|enterprise-open-items.test.mjs|部分|
-|业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|待定位|待建|待验|
+|业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|src/server.js、src/index.html|enterprise-trade.test.mjs|余额调节 API 通过，手续费及拆配待补|
 |业务10|29|固定资产 · 补按资产逐期计划、变动、处置损益、减值和追溯。折旧起算政策由财务确定|待定位|待建|待验|
 |业务11|30|外币 · 先冻结历史汇率，补汇兑损益和重估。未支持币种必须提示并阻断自动过账|待定位|待建|待验|
 |业务12|31|预算 · 补年度、期间、成本中心、科目控制。申请占用、订单承接、入账释放不能重复扣减|待定位|待建|待验|
@@ -78,7 +78,7 @@
 |D04|120|查询分页、导出、备份演练、压测|src/ledger-projection.js|tools/ledger-benchmark.mjs|已测 100 万行游标，单次导出见 enterprise-projection.test.mjs，异步待验|
 |S3|121|连续两期及一次跨年模拟对账，期初期末衔接。每个差额都有原单、科目、责任人和处理结果|待定位|待建|待验|
 |A01|121|成本中心、分配、凭证模板|src/cost-centers.js、src/index.html|tests/enterprise-centers.test.mjs|接口通过，UI 专项待验|
-|A02|121|往来开放项、账龄、银行调节|src/open-items.js、src/index.html|enterprise-open-items.test.mjs|手工核销 API 通过，银行调节待验|
+|A02|121|往来开放项、账龄、银行调节|src/open-items.js、src/index.html|enterprise-open-items.test.mjs|手工核销和银行调节 API 通过，详见验收记录|
 |A03|121|资产计划和处置|src/server.js|tests/enterprise-cases.test.mjs|直线折旧部分通过，处置凭证待验|
 |A04|121|年结、损益结转、预算|待定位|待建|待验|
 |A05|121|外币重估按需启用|待定位|待建|待验|
@@ -117,8 +117,8 @@
 
 |编号|来源|场景|实现入口|已知子测试|状态|
 |---|---|---|---|---|---|
-|K11|聊天|采购到付款|server.js、accounting.js|enterprise-cases K02|付款链待验|
-|K12|聊天|销售到收款|server.js、accounting.js|enterprise-cases K01|部分|
+|K11|聊天|采购到付款|server.js、accounting.js|enterprise-trade.test.mjs|分批采购付款通过，细则未齐|
+|K12|聊天|销售到收款|server.js、accounting.js|enterprise-trade.test.mjs|分批销售收款通过，细则未齐|
 |K13|聊天|制造闭环|server.js|production.test.mjs|待联验|
 |K14|聊天|委外加工|server.js|待补|待验|
 |K15|聊天|固定资产|server.js|enterprise-cases K04|处置待验|

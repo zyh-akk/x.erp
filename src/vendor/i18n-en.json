@@ -17981,5 +17981,13 @@
   "成本分摊": "Cost allocation",
   "往来账龄": "AR/AP aging",
   "没有匹配的收付款": "No matching payment",
-  "撤销核销": "Reverse settlement"
+  "撤销核销": "Reverse settlement",
+  "余额调节表": "Bank reconciliation",
+  "银行期初余额": "Opening bank balance",
+  "银行期末余额": "Closing bank balance",
+  "银行调整后余额": "Adjusted bank balance",
+  "账面调整后余额": "Adjusted book balance",
+  "银行未匹配": "Unmatched bank items",
+  "账面未匹配": "Unmatched book items",
+  "金额格式错误": "Invalid amount format"
 }
