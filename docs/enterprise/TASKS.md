@@ -73,9 +73,9 @@
 |F05|119|测试通用权限与细分权限的组合|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
 |S2|120|故障注入后重试无重复，投影重建差异为零。新旧读路径可切换，记录 p50/p95/p99、内存及锁等待|待定位|待建|待验|
 |D01|120|抽事务和数据访问|待定位|待建|待验|
-|D02|120|建分录投影和版本迁移|src/ledger-projection.js|tests/enterprise-projection.test.mjs|部分，待断点迁移|
-|D03|120|幂等收件、发件、重放及失败重试|待定位|待建|待验|
-|D04|120|查询分页、导出、备份演练、压测|待定位|待建|待验|
+|D02|120|建分录投影和版本迁移|src/ledger-projection.js|tests/enterprise-projection.test.mjs|断点专项通过，见 enterprise-durability.test.mjs|
+|D03|120|幂等收件、发件、重放及失败重试|src/ledger-projection.js|tests/enterprise-durability.test.mjs|本地总账部分通过|
+|D04|120|查询分页、导出、备份演练、压测|src/ledger-projection.js|tools/ledger-benchmark.mjs|已测 2 万行，导出待验|
 |S3|121|连续两期及一次跨年模拟对账，期初期末衔接。每个差额都有原单、科目、责任人和处理结果|待定位|待建|待验|
 |A01|121|成本中心、分配、凭证模板|待定位|待建|待验|
 |A02|121|往来开放项、账龄、银行调节|待定位|待建|待验|

@@ -18,3 +18,9 @@
 |历史版本迁移|node --test tests/b03-legacy-multiline-migration.test.mjs tests/codex-rem-1p1-2p2-20261228.test.mjs|5/5 通过，无跳过|从 595b6d2、32a07fc、fb47dc6 实际源码创建临时 SQLite 库，停服后由当前版本启动。涵盖关联回填、同键异参、组合商品退货。|
 
 历史用例优先调用 git archive。历史缺失时从目标仓库按 tests/helpers/legacy-hashes.json 中的完整 SHA 取出列明的 src 文件，放到 XERP_LEGACY_ROOT/<完整 SHA>/src 下。校验器只复制清单中 SHA-256 匹配的文件到一次性目录。此次实际下载了 44 个文件并在写清单前逐一核对 Git blob SHA。不要把测试库带入生产。
+
+## 93a8e8ae 二轮回归与随后 D02–D04 增量
+
+- TZ=Asia/Shanghai，XERP_LEGACY_ROOT 指向已核验的三版历史源码，XERP_JAVA_HOME 指向带 jdk.compiler 的 Java，关闭统计与反馈地址。node --test --test-concurrency=4 --test-timeout=150000 tests/*.test.mjs 覆盖 255 个文件，1563/1563 通过，0 跳过，197.457 秒。含真实临时 SQLite 和 HTTP，外部图片请求使用离线适配，未覆盖真实公网、局域网或浏览器。
+- 随后加入分批回填和本地发件队列，XERP_GL_PROJECTION=1 专项 106/106。注入批次中断、校验码漂移、事务失败、延迟重试与旧事件重放。上述全量结果不含该增量。
+- node tools/ledger-benchmark.mjs 临时库 2 万行 40 批 345.111 ms，读取 100 行 p50/p95/p99 分别 1.271/2.272/5.282 ms，峰值 RSS 59672 KiB，借贷各 1000000 分。主动持锁设置 40 ms 超时，第二写者等待 41.62 ms。仅作本环境测量。

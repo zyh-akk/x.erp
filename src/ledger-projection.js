@@ -50,18 +50,123 @@ function verify(db,bookId){
   const unexpected=difference('gl_entry_projection','gl_entry_source');
   return {missing,unexpected,ok:!missing&&!unexpected};
 }
-function install(db,tx){
-  tx(()=>{
-    db.exec('CREATE TABLE IF NOT EXISTS erp_schema_migrations(version TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at TEXT NOT NULL)');
+function install(db,tx,{size=250,onBatch}={}){
+  if(!Number.isInteger(size)||size<1||size>1000)throw RangeError('Invalid migration batch');
+  const pending=tx(()=>{
+    db.exec(`CREATE TABLE IF NOT EXISTS erp_schema_migrations(version TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS erp_backfill(version TEXT PRIMARY KEY, checksum TEXT NOT NULL, last_id TEXT NOT NULL)`);
     const current=db.prepare('SELECT checksum FROM erp_schema_migrations WHERE version=?').get(version);
-    if(current&&current.checksum!==checksum)throw Error('Ledger migration checksum mismatch');
+    const cursor=db.prepare('SELECT checksum FROM erp_backfill WHERE version=?').get(version);
+    if([current,cursor].some(row=>row&&row.checksum!==checksum))throw Error('Ledger migration checksum mismatch');
     db.exec(ddl);
-    if(!current){
-      db.exec('DELETE FROM gl_entry_projection;INSERT INTO gl_entry_projection SELECT * FROM gl_entry_source');
-      if(!verify(db).ok)throw Error('Ledger backfill mismatch');
-      db.prepare('INSERT INTO erp_schema_migrations VALUES(?,?,?)').run(version,checksum,new Date().toISOString());
+    if(current)return false;
+    if(!cursor){
+      db.exec('DELETE FROM gl_entry_projection');
+      db.prepare("INSERT INTO erp_backfill VALUES(?,?,'')").run(version,checksum);
     }
+    return true;
   });
+  // Triggers cover concurrent changes, including IDs preceding the high-water mark.
+  if(pending)for(;;){
+    const result=tx(()=>{
+      const progress=db.prepare('SELECT last_id FROM erp_backfill WHERE version=?').get(version);
+      if(!progress)return null;
+      const ids=db.prepare("SELECT id FROM docs WHERE col='glVouchers' AND id>? ORDER BY id LIMIT ?").all(progress.last_id,size);
+      if(!ids.length){
+        if(!verify(db).ok)throw Error('Ledger backfill mismatch');
+        db.prepare('INSERT INTO erp_schema_migrations VALUES(?,?,?)').run(version,checksum,new Date().toISOString());
+        db.prepare('DELETE FROM erp_backfill WHERE version=?').run(version);
+        return null;
+      }
+      const end=ids.at(-1).id;
+      db.prepare('DELETE FROM gl_entry_projection WHERE voucher_id>? AND voucher_id<=?').run(progress.last_id,end);
+      db.prepare('INSERT INTO gl_entry_projection SELECT * FROM gl_entry_source WHERE voucher_id>? AND voucher_id<=?').run(progress.last_id,end);
+      db.prepare('UPDATE erp_backfill SET last_id=? WHERE version=?').run(end,version);
+      return end;
+    });
+    if(result===null)break;
+    onBatch?.(result);
+  }
+}
+const eventDDL=`
+CREATE TABLE IF NOT EXISTS erp_outbox(
+ sequence INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE,
+ source_key TEXT NOT NULL, revision INTEGER NOT NULL,payload_hash TEXT NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,
+ last_error TEXT, UNIQUE(source_key,revision)
+);
+CREATE TABLE IF NOT EXISTS erp_consumed(
+ consumer TEXT NOT NULL, event_id TEXT NOT NULL,sequence INTEGER NOT NULL,
+ PRIMARY KEY(consumer,event_id)
+);
+CREATE TABLE IF NOT EXISTS erp_source_head(
+ source_key TEXT PRIMARY KEY,revision INTEGER NOT NULL,event_id TEXT NOT NULL,active INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS erp_enqueue AFTER INSERT ON docs WHEN new.col='glEvents'
+BEGIN
+ INSERT INTO erp_outbox(event_id,source_key,revision,payload_hash)
+ VALUES(new.id,new.data->>'$.sourceKey',new.data->>'$.revision',new.data->>'$.hash');
+END;
+CREATE TRIGGER IF NOT EXISTS erp_clear_event AFTER DELETE ON docs WHEN old.col='glEvents'
+BEGIN
+ DELETE FROM erp_consumed WHERE event_id=old.id;
+ DELETE FROM erp_source_head WHERE event_id=old.id;
+ DELETE FROM erp_outbox WHERE event_id=old.id;
+END;
+INSERT INTO erp_outbox(event_id,source_key,revision,payload_hash)
+ SELECT id,data->>'$.sourceKey',data->>'$.revision',data->>'$.hash'
+ FROM docs WHERE col='glEvents' ORDER BY rowid;`;
+function installEvents(db,tx){
+  const key='ledger.local-outbox.v1',digest=createHash('sha256').update(eventDDL).digest('hex');
+  tx(()=>{
+    const row=db.prepare('SELECT checksum FROM erp_schema_migrations WHERE version=?').get(key);
+    if(row){
+      if(row.checksum!==digest)throw Error('Outbox migration checksum mismatch');
+      return;
+    }
+    db.exec(eventDDL);
+    db.prepare('INSERT INTO erp_schema_migrations VALUES(?,?,?)').run(key,digest,new Date().toISOString());
+  });
+}
+const consumer='source-index-v1';
+const pendingSQL=`SELECT q.* FROM erp_outbox q WHERE NOT EXISTS(
+  SELECT 1 FROM erp_consumed c WHERE c.consumer=? AND c.event_id=q.event_id)
+  ORDER BY sequence LIMIT 1`;
+function drain(db,tx,{limit=50,now=Date.now()}={}){
+  if(!Number.isInteger(limit)||limit<1||limit>500)throw RangeError('Invalid queue limit');
+  const pending=db.prepare(pendingSQL);
+  let processed=0;
+  for(;processed<limit;processed++){
+    const head=pending.get(consumer);
+    if(!head||head.next_at>now)break;
+    const ok=tx(()=>{
+      const job=pending.get(consumer);
+      if(!job||job.sequence!==head.sequence||job.next_at>now)return false;
+      db.exec('SAVEPOINT consume_source');
+      try{
+        const raw=db.prepare("SELECT data FROM docs WHERE col='glEvents' AND id=?").get(job.event_id);
+        const event=JSON.parse(raw.data);
+        if(event.hash!==job.payload_hash||event.revision!==job.revision||event.sourceKey!==job.source_key)
+          throw Error('Event changed');
+        db.prepare(`INSERT INTO erp_source_head VALUES(?,?,?,?)
+          ON CONFLICT(source_key) DO UPDATE SET revision=excluded.revision,event_id=excluded.event_id,active=excluded.active
+          WHERE excluded.revision>erp_source_head.revision`)
+          .run(event.sourceKey,event.revision,event.id,Number(!!event.snapshot.active));
+        db.prepare('INSERT INTO erp_consumed VALUES(?,?,?)').run(consumer,event.id,job.sequence);
+        db.prepare('UPDATE erp_outbox SET next_at=0,last_error=NULL WHERE sequence=?').run(job.sequence);
+        db.exec('RELEASE consume_source');
+        return true;
+      }catch(e){
+        db.exec('ROLLBACK TO consume_source; RELEASE consume_source');
+        db.prepare('UPDATE erp_outbox SET attempts=attempts+1,next_at=?,last_error=? WHERE sequence=?')
+          .run(now+Math.min(300000,1000*2**Math.min(job.attempts,9)),String(e.code||'INVALID_EVENT'),job.sequence);
+        return false;
+      }
+    });
+    if(!ok)break;
+  }
+  const next=pending.get(consumer);
+  return {processed,nextSequence:next?.sequence??null,attempts:next?.attempts??0,retryAt:next?.next_at??0,error:next?.last_error??null};
 }
 function entries(db,bookId,{from='',to='',subject='',offset=0,limit=100}={}){
   const clauses=['book_id=?'],params=[bookId];
@@ -75,6 +180,26 @@ function entries(db,bookId,{from='',to='',subject='',offset=0,limit=100}={}){
 }
 function register({db,tx,route,fail,audit,request},bookOf,perm,date){
   install(db,tx);
+  installEvents(db,tx);
+  // The timer is local only and never contacts a third-party service.
+  const timer=setInterval(()=>{
+    try{drain(db,tx);}catch(error){console.error('Local ledger queue',error.code||error.message);}
+  },2000);
+  timer.unref();
+  route('GET','/api/accounting/queue',()=>{
+    const head=db.prepare(pendingSQL).get(consumer);
+    const total=db.prepare('SELECT count(*) n FROM erp_outbox').get().n;
+    const done=db.prepare('SELECT count(*) n FROM erp_consumed WHERE consumer=?').get(consumer).n;
+    return {total,done,pending:total-done,nextSequence:head?.sequence??null,error:head?.last_error??null};
+  },{admin:true});
+  route('POST','/api/accounting/queue/replay',ctx=>request(ctx,'gl-queue-replay',()=>{
+    const id=ctx.body.eventId;
+    if(typeof id!=='string'||!db.prepare('SELECT 1 FROM erp_outbox WHERE event_id=?').get(id))fail('Unknown ledger event',404);
+    db.prepare('DELETE FROM erp_consumed WHERE consumer=? AND event_id=?').run(consumer,id);
+    db.prepare('UPDATE erp_outbox SET next_at=0 WHERE event_id=?').run(id);
+    audit(ctx,'GL event replay',id);
+    return {eventId:id,queued:true};
+  }),{admin:true});
   const root='/api/accounting/books/:id/';
   route('GET',root+'entries',ctx=>{
     const q=ctx.query,from=q.get('from')||'',to=q.get('to')||'';
@@ -96,4 +221,4 @@ function register({db,tx,route,fail,audit,request},bookOf,perm,date){
     return result;
   }),{admin:true});
 }
-module.exports={register,verify,install,entries};
+module.exports={register,verify,install,entries,installEvents,drain};
