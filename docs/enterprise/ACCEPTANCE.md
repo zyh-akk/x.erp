@@ -36,3 +36,7 @@ node --test --test-concurrency=3 $(grep -l 'fixed-assets' tests/*.test.mjs) test
 - Python --api-only 本地通过。Playwright 缓存 chromium-1234 缺失，系统包装器退出 127。1e2d63ef 的 GitHub Actions 52571157250 HTTP 通过，浏览器依赖不支持默认 Ubuntu 26.04，812a4cec 固定 24.04 后重试。
 
 8f964ba6 后执行 node --test tests/enterprise-export-boundaries.test.mjs，1/1。单独向临时只读模型注入数据，10000 行完整返回，10001 行或数据行大于 8 MiB 均 HTTP 413。未动真实凭证。
+
+## 浏览器首条成功证据
+
+fcf9be87 的 [GitHub Actions 52571967529](https://github.com/zyh-akk/x.erp/actions/runs/52571967529/job/162666139329) 独立 HTTP 和真实浏览器均通过。日志显示 /usr/bin/chromium Chromium 158.0.8127.0。此轮只覆盖登录、生产页面、MES 页签、总账、关账确认框。后续脚本增加期初凭证、真正关账、整库下载、添加第二期、恢复、重登录并验证第一期和借贷 12345 分。加强版仅本地 API 已通过，待新 CI。

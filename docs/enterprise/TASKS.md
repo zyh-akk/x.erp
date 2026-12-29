@@ -69,7 +69,7 @@
 |F02|119|长期借款|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
 |F03|119|未映射阻断|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
 |F04|119|抽取无副作用的报表计算函数，新增关账预检和规则版本|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
-|T01|119|修复生产页面夹具及浏览器冒烟|src/index.html|tests/production.test.mjs + tools/enterprise-smoke.py|VM 通过，浏览器阻塞|
+|T01|119|修复生产页面夹具及浏览器冒烟|src/index.html|tests/production.test.mjs + tools/enterprise-smoke.py|VM、浏览器确认框已通过，完整路径见验收记录|
 |F05|119|测试通用权限与细分权限的组合|src/accounting.js · calculate / precheck|tests/enterprise-close.test.mjs|接口用例通过|
 |S2|120|故障注入后重试无重复，投影重建差异为零。新旧读路径可切换，记录 p50/p95/p99、内存及锁等待|待定位|待建|待验|
 |D01|120|抽事务和数据访问|src/ledger-store.js、src/server.js|tests/enterprise-store.test.mjs|同步事务与读操作通过，业务写钩子保留在原模块|

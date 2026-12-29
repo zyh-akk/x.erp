@@ -31,8 +31,12 @@ def run(base, api_only):
     api('settings',dict(modules=['products','inventory','production','bom','finance']))
     def create(path,**kw):
         return api('accounting/'+path,dict(idempotencyKey=str(uuid.uuid4()),**kw))
-    b=create('books',code='smoke',name='浏览器验收',startDate='2025-01-01')
+    b=create('books',code='smoke',name='浏览器验收',independentReview=False,startDate='2025-01-01')
     period = create('books/'+b['id']+'/periods',start='2025-01-01',end='2025-01-31')
+    voucher = create('books/'+b['id']+'/vouchers', date='2025-01-01', kind='opening',
+                     lines=[dict(subjectCode='1002',debitCents=12345),dict(subjectCode='4001',creditCents=12345)])
+    for action in ('approve','post'):
+        voucher = create('vouchers/'+voucher['id']+'/actions/'+action,version=voucher['version'])
     req = urllib.request.Request(base+'/api/accounting/periods/'+period['id']+'/precheck',
                                  headers={'Authorization':'Bearer '+token})
     with urllib.request.urlopen(req,timeout=10) as response:
@@ -62,9 +66,36 @@ def run(base, api_only):
         page.wait_for_selector('[data-gl-close]',state='attached')
         page.click('[data-gl-close]')
         page.wait_for_selector('text=确认结账',state='visible')
+        with page.expect_response(lambda r:r.url.endswith('/close') and r.request.method=='POST') as closed:
+            page.click('#cOk')
+        assert closed.value.ok and closed.value.json()['status']=='closed'
+        page.wait_for_selector('[data-gl-unclose]',state='attached')
+        with page.expect_download() as download:
+            page.evaluate('pmDownloadArchive()')
+        archive = download.value.path()
+        with open(archive,'rb') as f:
+            assert f.read(16)==b'SQLite format 3\x00'
+        periods='/api/accounting/books/'+b['id']+'/periods'
+        page.evaluate("url=>api('POST',url,{start:'2025-02-01',end:'2025-02-28',idempotencyKey:safeUUID()})",periods)
+        assert len(page.evaluate("url=>api('GET',url)",periods))==2
+        page.evaluate('pmRestoreArchive()')
+        page.set_input_files('#pmArchiveInput',archive)
+        page.fill('#pmArchiveConfirm','确认恢复')
+        with page.expect_response(lambda r:r.url.endswith('/restore/archive')) as restored:
+            page.click('#pmArchiveGo')
+        assert restored.value.ok, restored.value.status
+        page.wait_for_selector('#login',state='visible')
+        page.fill('#lUser','admin')
+        page.fill('#lPass','smoke-1234')
+        page.click('#lBtn')
+        page.wait_for_selector('#login',state='hidden')
+        current=page.evaluate("url=>api('GET',url)",periods)
+        assert len(current)==1 and current[0]['id']==period['id'] and current[0]['status']=='closed'
+        report=page.evaluate("url=>api('GET',url)",'/api/accounting/books/'+b['id']+'/report')
+        assert report['debitCents']==report['creditCents']==12345
         assert not errors, errors
         browser.close()
-        print('PASS: login, production, MES, ledger, close confirmation')
+        print('PASS: login, production, MES, posted opening, close, archive download, restore, re-login and control totals')
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--api-only', action='store_true', help='Skip the browser explicitly')
