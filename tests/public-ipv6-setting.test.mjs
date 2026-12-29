@@ -12,7 +12,14 @@ const PORTAL = path.join(root, 'src', 'portal.js');
 const INDEX_HTML = path.join(root, 'src', 'index.html');
 
 function getLanIpv4() {
-  for (const list of Object.values(os.networkInterfaces())) {
+  let interfaces;
+  try {interfaces=os.networkInterfaces();}
+  catch(error){
+    if(error.info?.syscall!=='uv_interface_addresses'&&!String(error.message).includes('uv_interface_addresses'))throw error;
+    console.warn('LAN interface enumeration unavailable. Only loopback checks can run.');
+    return null;
+  }
+  for (const list of Object.values(interfaces)) {
     for (const ni of list || []) {
       if (!ni.internal && (ni.family === 'IPv4' || ni.family === 4)) return ni.address;
     }

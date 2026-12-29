@@ -1091,7 +1091,15 @@ test('仓管员看不到商品成本价和出入库单金额', async () => {
 });
 
 test('默认仅监听 IPv4，关闭公网 IPv6 监听（未开启开关时 [::1] 不可达）', async t => {
-  if (!Object.values(os.networkInterfaces()).flat().some(i => i && i.address === '::1')) return t.skip('本机没有 IPv6 回环地址');
+  const probe=(await import('node:net')).createServer();
+  try {
+    await new Promise((resolve,reject)=>probe.once('error',reject).listen(0,'::1',resolve));
+  } catch(e) {
+    if(['EAFNOSUPPORT','EADDRNOTAVAIL'].includes(e.code))return t.skip('本机没有 IPv6 回环地址');
+    throw e;
+  } finally {
+    if(probe.listening)await new Promise(resolve=>probe.close(resolve));
+  }
   await assert.rejects(() => fetch(`http://[::1]:${PORT}/api/data`));
   const st = await ok(admin, 'GET', '/api/settings/network');
   assert.equal(st.allowPublicIpv6, false);

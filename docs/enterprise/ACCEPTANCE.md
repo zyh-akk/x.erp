@@ -13,3 +13,5 @@
 |S1 凭证与发版回归|node --test tests/audit-v2182-workflows.test.mjs tests/codex-v310-audit-p2p3-proj-exp-io-sec.test.mjs|12/12 通过|修正测试用 DOM 将摘要错传为现金流活动的夹具，增加活动持久化断言。未发版时必须拒绝空清单，另用临时制品走完整校验。|
 |S1 扩大回归|隔离工作副本 254 个测试文件，Node 24，5 并发|1557 项，1531 通过、23 失败、3 跳过|包含随后修复的 P3-41 旧夹具，不能据此宣布全绿|
 |S2 D02/K09|XERP_GL_PROJECTION=1 node --test --test-concurrency=3 tests/{enterprise-*,docker-package,gap-accounting*,audit-v2182-accounting,feedback-batch6,audit-v2182-workflows,mes-work-report-175,production,i18n-*}.test.mjs|101/101 通过|含历史回填、同键 20 并发、异参冲突、第二行中断回滚、重试、重建、反记账、备份还原、重启及读路径切回。另跑原探针 3/3 通过|
+|运费与既有故障复测|采购及关联财务 27 项，另跑原生、页面、网络与业务子集 177 项|27/27，177/177|两轮重叠。显式正运费总额按分与各行核对，零值兼容旧版自动求和。抹零测试先拒绝非法部分减免，再模拟旧账样本验证批付余额。盘点固定测试业务日，采购交期随测试日期。|
+|环境限制|Java 21 jdk.compiler 模块，IPv6 实际环回套接字|原生 Java 编译运行通过，回环可用|沙箱不允许枚举网卡，未执行局域网地址连通性断言。图片下载使用专用离线测试传输器和模拟网卡，生产地址校验保持不变。|

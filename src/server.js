@@ -26457,7 +26457,7 @@ function uxLandedCost(ctx,kind,items,old,src){
  const lineFreightSum=round2(items.reduce((s,i)=>s+(+i.freight||0),0));
  const rawLanded=b.landedCost!==undefined&&b.landedCost!==''&&b.landedCost!==null?Number(b.landedCost):null;
  const keepPerLeg=old?.landedMethod==='per_leg'&&(b.landedMethod==='per_leg'||(b.landedMethod==null&&b._preservePerLeg));
- const autoLineFreight=!keepPerLeg&&lineFreightSum>0&&(rawLanded===null||rawLanded===0||b.landedMethod==='line');
+ const autoLineFreight=!keepPerLeg&&lineFreightSum>0&&(rawLanded===null||rawLanded===0);
  const amount=autoLineFreight?lineFreightSum:(rawLanded??Number(old?.landedCost??0));
  const method=keepPerLeg?'per_leg':(autoLineFreight?'line':(b.landedMethod||old?.landedMethod||'amount'));
  if(!Number.isFinite(amount)||amount<0||!LANDED_METHODS.includes(method))fail('运杂费或分摊方式不正确');
@@ -26468,7 +26468,7 @@ function uxLandedCost(ctx,kind,items,old,src){
   if(method==='line'||method==='per_leg'){
    splits=items.map((i,k)=>{const raw=Number(b.items?.[k]?.freight??i.freight??0);if(!Number.isFinite(raw)||raw<0)fail(`第 ${k+1} 行运费不能为负数`);i.freight=round2(raw);return gap.money.cents(raw);});
    const lineSum=splits.reduce((s,v)=>s+v,0);
-   if(Math.abs(lineSum-cost)>1)fail(`按行运费之和（${(lineSum/100).toFixed(2)}）与运杂费总额（${(cost/100).toFixed(2)}）不一致`);
+   if(lineSum!==cost)fail(`按行运费之和（${(lineSum/100).toFixed(2)}）与运杂费总额（${(cost/100).toFixed(2)}）不一致`);
   }
   else{const weights=landedAllocWeights(items,method);if(!weights.some(Boolean))fail('按金额分摊时商品金额不能全部为零');splits=gap.money.split(cost,weights);}
   const splitSum=splits.reduce((s,v)=>s+v,0);

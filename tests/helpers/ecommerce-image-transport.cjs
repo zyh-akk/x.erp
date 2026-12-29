@@ -8,6 +8,8 @@ dns.lookup = function (host, options, cb) {
   const address = host === 'private.test' ? '192.168.1.2' : '93.184.216.34';
   process.nextTick(cb, null, [{ address, family: 4 }]);
 };
+// Synthetic interface belongs only to this offline DNS/HTTPS fixture.
+require('node:os').networkInterfaces = () => ({lo:[{address:'127.0.0.1',family:'IPv4',internal:true}]});
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 require('node:https').get = (url, options, receive) => {
   const req = new EventEmitter();

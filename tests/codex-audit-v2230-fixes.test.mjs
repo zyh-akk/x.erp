@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +51,7 @@ async function startServer() {
     modules: [...new Set([...curMods, 'sales', 'purchase', 'parties', 'inventory', 'products', 'finance', 'hr', 'agri'])],
   });
   return {
-    api,
+    api, dir,
     loginAs,
     async close() {
       child.kill('SIGTERM');
@@ -114,8 +115,18 @@ test('Codex 5 scenarios + security fixes: category mis-merge, payroll overlap, t
     await srv.api('POST', `/api/grain-transports/${tr.id}/approve`, {});
     // Partial pay 50 + roundOff 0.05 -> remaining = 49.95
     const pay1 = await srv.api('POST', `/api/grain-transports/${tr.id}/pay`, { amount: 50, roundOff: 0.05, account: acctId });
-    assert.equal(pay1.status, 200, JSON.stringify(pay1.body));
-    assert.equal(pay1.body.remainingAmount, 49.95);
+    // A-01 disallows arbitrary partial write-offs on new payments.
+    assert.equal(pay1.status,400,JSON.stringify(pay1.body));
+    assert.match(pay1.body.error,/抹零/);
+    const partial=await srv.api('POST', `/api/grain-transports/${tr.id}/pay`, {amount:50,account:acctId});
+    assert.equal(partial.status,200);
+    assert.equal(partial.body.remainingAmount,50);
+    // Reproduce an older partial write-off in this test's temporary SQLite database.
+    const legacy=new DatabaseSync(path.join(srv.dir,'erp.db'));
+    try {
+      const changed=legacy.prepare("UPDATE docs SET data=json_set(data,'$.roundOff',0.05,'$.remainingAmount',49.95) WHERE col='grainTransports' AND id=? AND json_extract(data,'$.paid')=50").run(tr.id);
+      assert.equal(changed.changes,1);
+    } finally {legacy.close();}
     // Batch-pay must pay ONLY 49.95 (not 50.00!)
     const bpay = await srv.api('POST', '/api/grain-transports/batch-pay', { ids: [tr.id], account: acctId });
     assert.equal(bpay.status, 200, JSON.stringify(bpay.body));
@@ -161,7 +172,7 @@ test('Codex 5 scenarios + security fixes: category mis-merge, payroll overlap, t
     const end = indexHtml.indexOf('async function exportMaterialDetailSummary(', start);
     const topCatLine = indexHtml.split('\n').find((l) => l.startsWith('const topCatOf ='));
     const vmCtx = {
-      today: () => '2026-12-18',
+      today: () => postedCk.postDate,
       META: { defaultWh },
       db: { checkDocs: dCk.body.data.checkDocs },
       stockSummary: () => [{ p: pShort, beginQ: 0, beginA: 0, inQ: 4, inA: 200, outQ: 0, outA: 0, endQ: 4, endA: 200 }],
@@ -169,7 +180,7 @@ test('Codex 5 scenarios + security fixes: category mis-merge, payroll overlap, t
     };
     vm.createContext(vmCtx);
     vm.runInContext([topCatLine, indexHtml.slice(start, end)].join('\n'), vmCtx);
-    const matRows = vmCtx.buildMaterialDetailSummary('2026-12-01', '2026-12-18', defaultWh);
+    const matRows = vmCtx.buildMaterialDetailSummary('2026-12-01', postedCk.postDate, defaultWh);
     assert.equal(matRows[0].checkActual, 4, 'Real posted checkDoc counted value MUST appear in Material Detail Summary!');
     assert.ok(matRows[0].checkDate, 'Real posted checkDoc date MUST appear!');
 
@@ -221,6 +232,13 @@ test('Codex 5 scenarios + security fixes: category mis-merge, payroll overlap, t
       items: [{ productId: pShort.id, qty: 2, price: 10, freight: 30 }],
     });
     assert.equal(badFreightPo.status, 400, 'Per-line freight sum mismatch must be rejected');
+    for(const landedCost of [29.99,30.01,-1,'bad']){
+      const mismatch=await srv.api('POST','/api/orders/purchase',{
+        partyId:sup.id,date:'2026-12-18',landedCost,landedMethod:'line',
+        items:[{productId:pShort.id,qty:2,price:10,freight:30}]
+      });
+      assert.equal(mismatch.status,400,'invalid or one-cent mismatch: '+landedCost);
+    }
     const okFreightPo = await srv.api('POST', '/api/orders/purchase', {
       partyId: sup.id, date: '2026-12-18', landedCost: 30, landedMethod: 'line',
       items: [{ productId: pShort.id, qty: 2, price: 10, freight: 30 }],

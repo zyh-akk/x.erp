@@ -8,11 +8,11 @@ import { spawn } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 const SERVER = path.join(root, 'src', 'server.js');
 
-async function startServer(t) {
+async function startServer(t, preload=[]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xerp-audit32-'));
   const port = 39600 + Math.floor(Math.random() * 300);
   const base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [SERVER, '--data', dir, '--port', String(port), '--host', '127.0.0.1'], {
+  const child = spawn(process.execPath, [...preload,SERVER, '--data', dir, '--port', String(port), '--host', '127.0.0.1'], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, XERP_NO_DEMO: '1', XERP_STATS_URL: '', XERP_FEEDBACK_URL: '', XERP_CLOUD_URL: '' },
   });
@@ -625,7 +625,9 @@ test('Re-check2 Batch 4+5 (B07/H03/H05/M06): 指定入库行分价核销/部分�
 });
 
 test('Final Re-check (F02/F03/F04/F05/F06/F07/F08/F09/F10/F11): 全量业务行为回归', async t => {
-  const { req, token } = await startServer(t);
+  // This scenario queries stocktakes as of Dec 22. The server stamps them with today().
+  const clock = "import {mock} from 'node:test';mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-21T02:00:00Z')});";
+  const { req, token } = await startServer(t,['--import','data:text/javascript,'+encodeURIComponent(clock)]);
   await req('PUT', '/api/settings', { currency: { purchase: 'CNY', sales: 'PHP', rate: 8 } }, token);
   const whA = (await req('POST', '/api/warehouses', { name: 'F总仓A', kind: 'warehouse', binQtyEnabled: true }, token)).data;
   const whB = (await req('POST', '/api/warehouses', { name: 'F门店仓B', kind: 'store' }, token)).data;
