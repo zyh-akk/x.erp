@@ -10,3 +10,4 @@
 |S1 账表与关账接口|node tools/xERP-GL-Probe.mjs|3/3 通过|期初 100000 分、筹资 200000 分、6501 未映射时 409|
 |S1 原任务书 03 节选测|10 文件 Node 24.24.0|59/59 通过|原 S0 生产页面 VM 夹具失败已修复|
 |S1 接口和页面脚本回归|node --test --test-concurrency=3 tests/{enterprise-*,production,mes-work-report-175,gap-accounting*,audit-v2182-accounting,feedback-batch6,i18n-*,four-feature-integration-ui,web-feedback-b5-gl-grain-fincat-171-173-174}.test.mjs|106/106 通过|与上一行有重叠。含写入竞态、现金流行分类、权限、恢复和多语种，未覆盖实际浏览器|
+|S1 凭证与发版回归|node --test tests/audit-v2182-workflows.test.mjs tests/codex-v310-audit-p2p3-proj-exp-io-sec.test.mjs|12/12 通过|修正测试用 DOM 将摘要错传为现金流活动的夹具，增加活动持久化断言。未发版时必须拒绝空清单，另用临时制品走完整校验。|

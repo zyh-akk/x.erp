@@ -352,7 +352,31 @@ test('F-01 & F-02: mobile keystore refusal guard, Android CI workflow, and relea
   assert.notEqual(negRes.status, 0, 'guard should refuse to silently generate keystore');
   assert.ok(negRes.stderr.includes('XERP_ALLOW_NEW_MOBILE_KEYSTORE'));
 
-  const res = spawnSync(process.execPath, [path.join(rootDir, 'tools/verify-release-manifest.mjs'), '--check-current'], { encoding: 'utf8' });
-  assert.equal(res.status, 0, res.stderr || res.stdout);
-  assert.equal(JSON.parse(res.stdout).ok, true);
+  const verify = dir => spawnSync(process.execPath, [path.join(dir,'tools/verify-release-manifest.mjs'), '--check-current'], {encoding:'utf8'});
+  const installed = JSON.parse(fs.readFileSync(path.join(rootDir,'updates.json'),'utf8'));
+  const current = verify(rootDir);
+  if (Object.keys(installed.packages).length) {
+    assert.equal(current.status,0,current.stderr || current.stdout);
+    assert.equal(JSON.parse(current.stdout).ok,true);
+  } else {
+    // An unpublished checkout must not pass the release gate.
+    assert.equal(current.status,1);
+    assert.equal(JSON.parse(current.stdout).ok,false);
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-cli-'));
+    try {
+      for(const sub of ['src','tools','dist','fnos/pkg'])fs.mkdirSync(path.join(dir,sub),{recursive:true});
+      for(const file of ['src/server.js','fnos/pkg/manifest','tools/updates.mjs','tools/fnpack.mjs','tools/verify-release-manifest.mjs'])
+        fs.copyFileSync(path.join(rootDir,file),path.join(dir,file));
+      const v=installed.latest;
+      for(const name of [`xerp-${v}.fpk`,`xerp-${v}-windows-x64-setup.exe`,`xerp-${v}-android.apk`,`xerp-mobile-${v}-android.apk`])
+        fs.writeFileSync(path.join(dir,'dist',name),name);
+      for(const file of ['updates.mjs','fnpack.mjs']){
+        const generated=spawnSync(process.execPath,[path.join(dir,'tools',file)],{encoding:'utf8',env:{...process.env,UPDATE_BASE_URL:''}});
+        assert.equal(generated.status,0,generated.stderr);
+      }
+      const published=verify(dir);
+      assert.equal(published.status,0,published.stderr || published.stdout);
+      assert.equal(JSON.parse(published.stdout).ok,true);
+    } finally {fs.rmSync(dir,{force:true,recursive:true});}
+  }
 });
