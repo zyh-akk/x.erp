@@ -67,3 +67,11 @@ A02 增量执行 node --test --test-concurrency=4 tests/{enterprise-*,audit-v218
 - Docker 52620794411 成功。浏览器 52620794454 成功，日志确认 Chromium 158 下载历史分类差异，验证 6501 余额差额从 -500 分到 0 并确认分类，打开账龄窗口。完整关账和整库恢复继续通过。
 - 本地临时工作树 node --test --test-concurrency=4 --test-timeout=180000 tests/*.test.mjs 共 1580，1577 通过，缺历史 595b6d2、32a07fc 两项失败，fb47dc6 一项跳过。不能算全量通过。完整历史远程执行见 52620794427。
 - 随后 node --test --test-concurrency=3 tests/{enterprise-trade,ux-v2188-*,code-ui-20261204-*,i18n-*,v2203-codex-16-*}.test.mjs 152/152。K11、K12 各跑含税订单、4+6 分批履约、发票、300+830 分批收付、多行分配、幂等重试、异参冲突、库存和总账对账。银行余额调节表按账户跨导入批次，以手填期初和区间流水推算，列出双方未匹配项，差额为零仍有未匹配项不可判定已勾对。支持多笔账面匹配一条银行记录。手续费作为未匹配记录，未自动生成费用凭证。未验单笔资金拆配多条银行流水。
+
+## 2cc9ac0e 后增量 · 2026-12-30
+
+- 已恢复原文 20417 字符。P-A02、O-A03 两项银行测试先失败，原因为整笔占用和未处理费用请求。修复后银行及购销关联 21/21。跨批次拆分保留原金额快照，撤销释放额度，改动后转待复核。独立支出明确确认后在勾对事务内生成费用，经现有制证审核流程入账。未自动判定净额结算中的隐含手续费。
+- Linux、Playwright、Chromium 143.0.7499.0 实际操作登录、生产、MES、成本中心、关账、备份恢复、历史分类及账龄。刷新后从财务打开账单，100 元流水分别勾对 40、60，确认新增 2.01 元费用，银行与账面余额均 9799 分，三行均已勾对。[界面](evidence/bank.png)。执行 XERP_SCREEN_DIR=/tmp/screens python tools/enterprise-smoke.py。
+- [PostgreSQL 16.16](POSTGRES.md) 独立总账投影 1/1。[K18 和 K19](RECOVERY.md) 关联 16/16。[K20](CONCURRENCY.md) 两个独立公司库关联 14/14。专项相互重叠，不相加。
+- 首轮全量 1604 项，1595 通过、7 失败、2 跳过。补 .dockerignore 与三语词库，调用 JDK 21 内置 jdk.compiler/com.sun.tools.javac.Main 还原缺少的 javac 命令。Java 与隔离打包重测 20/20。Docker 本机无守护进程，镜像构建需核对同提交 Actions。
+- 用 git checkout-index 导出独立干净目录，Git 历史仅供旧版本提取，Node 24.24.0、TZ=Asia/Shanghai、--test-concurrency=6 --test-timeout=180000 重跑 tests/*.test.mjs，含 K20 在内 1605/1605，0 失败、0 跳过，138751.885145 ms。该轮不含后续资产计划变更。

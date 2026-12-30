@@ -7990,14 +7990,13 @@ function cleanFinance(b, keep, previousCurrency = 'CNY', isManual = false, exist
   const a = pickAccount(b, keep);
   return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, note: str(b.note) };
 }
-function addFinance(ctx) {
-  return tx(() => {
+function addFinance(ctx) { return tx(()=>recordFinance(ctx)); }
+function recordFinance(ctx) {
     const storeId = 'storeId' in (ctx.body || {}) ? str(ctx.body.storeId, 64) : defaultStoreFor(ctx);
     if (storeId && !get('warehouses', storeId)) fail('所选门店不存在', 404);
     assertStoreAllowed(ctx, storeId, '财务流水');
     const r = { id: uid(), ...cleanFinance(ctx.body, undefined, 'CNY', true), ...(storeId ? { storeId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
     return r;
-  });
 }
 function editFinance(ctx, id) {
   return tx(() => {
@@ -26265,10 +26264,16 @@ function uxStatementFlowCents(f) {
   }
   return FX.convertCents(gap.money.cents(f.amount), cur, 'CNY', fxSettings(), f.exchangeRate || 0);
 }
-function uxStatementView(s){return {...s,rows:s.rows.map(r=>{if(!r.matches?.length)return r;const flows=r.matches.map(id=>get('finance',id)),valid=flows.every(f=>f&&!f.nonCash&&f.account===s.account&&f.type===r.type)&&flows.reduce((n,f)=>n+uxStatementFlowCents(f),0)===r.amountCents;return {...r,status:valid?'已勾对':'待复核（原流水已变化）'};})};}
+const bankMatching=require('./bank-matching').create({get,list,fail,cents:uxStatementFlowCents,assertStoreAllowed});
+function uxStatementView(s){
+  return {...s,rows:s.rows.map(r=>{
+    if(!r.matches?.length)return r;
+    const valid=bankMatching.valid(r,s.account,bankMatching.parts(r));
+    return {...r,status:valid?'已勾对':'待复核（原流水已变化）'};
+  })};
+}
 route('GET','/api/bank-statements/:id',ctx=>{
   const s=uxStatementView(get('bankStatements',ctx.params.id)||fail('账单不存在',404));
-  const occupied=new Map();for(const t of list('bankStatements'))for(const r of t.rows)for(const id of r.matches||[])occupied.set(id,r.id);
   const rowId=ctx.query.get('rowId');
   if(ctx.query.get('summary')==='1')return s;
   const rows=rowId?s.rows.filter(r=>r.id===rowId):s.rows;
@@ -26280,10 +26285,12 @@ route('GET','/api/bank-statements/:id',ctx=>{
     byType.get(f.type).push({id:f.id,date:f.date,amount:f.amount,currency:FX.finance(fxSettings(),f),baseAmount:uxStatementFlowCents(f)/100,ref:f.ref,note:f.note});
   }
   const detailed=rowId||rows.length<=20;
+  const remaining=detailed&&bankMatching.available(s.account);
   return {...s,rows:rows.map(r=>{
     if(!detailed)return r;
-    const availableFlows=(byType.get(r.type)||[]).filter(f=>!occupied.has(f.id)||occupied.get(f.id)===r.id);
-    return {...r,availableFlows,candidates:availableFlows.filter(f=>gap.money.cents(f.baseAmount)===r.amountCents&&f.date===r.date)};
+    const availableFlows=(byType.get(r.type)||[]).map(f=>({...f,
+      availableCents:remaining(f.id,gap.money.cents(f.baseAmount),r.id)})).filter(f=>f.availableCents>0);
+    return {...r,availableFlows,candidates:availableFlows.filter(f=>f.availableCents===r.amountCents&&f.date===r.date)};
   })};
 },{perm:'finance'});
 // Reconcile all statements of one account, independent of import batches.
@@ -26304,22 +26311,12 @@ route('GET','/api/bank-statements/:id/reconciliation',ctx=>{
   const bank=list('bankStatements').filter(s=>s.account===account).flatMap(s=>s.rows.filter(inside));
   const book=list('finance').filter(f=>f.account===account&&!f.nonCash&&inside(f)&&['income','expense'].includes(f.type))
     .map(f=>({id:f.id,date:f.date,type:f.type,amountCents:uxStatementFlowCents(f)}));
-  const byId=new Map(book.map(f=>[f.id,f]));
-  const matched=new Set(),unmatchedBank=[],review=[];
+  const {unmatchedBank,unmatchedBook,review}=bankMatching.reconcile(bank,book,account);
   function sum(rows){
     const value=rows.reduce((n,r)=>n+(r.type==='income'?1n:-1n)*BigInt(r.amountCents),0n);
     if(!Number.isSafeInteger(Number(value)))fail('Amount overflow',409);
     return Number(value);
   }
-  for(const row of bank){
-    if(!row.matches?.length){unmatchedBank.push(row);continue;}
-    const flows=row.matches.map(id=>byId.get(id));
-    if(flows.some(f=>!f||matched.has(f.id)||f.type!==row.type)||sum(flows)!==sum([row])){
-      review.push(row.id);
-      unmatchedBank.push(row);
-    }else for(const f of flows)matched.add(f.id);
-  }
-  const unmatchedBook=book.filter(f=>!matched.has(f.id));
   const bankClosing=bankOpening+sum(bank),bookClosing=bookOpening+sum(book);
   const adjustedBank=bankClosing+sum(unmatchedBook),adjustedBook=bookClosing+sum(unmatchedBank);
   const difference=adjustedBank-adjustedBook;
@@ -26330,14 +26327,18 @@ route('GET','/api/bank-statements/:id/reconciliation',ctx=>{
 },{perm:'finance'});
 route('POST','/api/bank-statements/:id/match',ctx=>gap.request(ctx,'bank-statement-match:'+ctx.params.id,()=>{
   const s=get('bankStatements',ctx.params.id)||fail('账单不存在',404);uxVersion(s,ctx.body);const r=s.rows.find(x=>x.id===ctx.body.rowId)||fail('账单行不存在',404);
-  const ids=ctx.body.financeIds;if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length>100)fail('匹配流水不正确');
-  const flows=ids.map(id=>get('finance',id)||fail('资金流水不存在'));
-  for(const f of flows) {
-    if(f.nonCash||f.account!==s.account||f.type!==r.type)fail('资金账户或方向不一致');
-    if(list('bankStatements').some(t=>t.rows.some(x=>x.id!==r.id&&x.matches.includes(f.id))))fail('资金流水已被其他账单行匹配',409);
+  const ids=Array.isArray(ctx.body.financeIds)?[...ctx.body.financeIds]:null;if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length>100)fail('匹配流水不正确');
+  if(ctx.body.createFee===true){
+    if(r.type!=='expense'||ids.length||r.matches.length||ctx.body.allocationCents!==undefined)fail('仅限未匹配的独立支出行');
+    if(r.feeId&&get('finance',r.feeId))fail('手续费已登记，请重新勾对原流水',409);
+    if(list('glPeriods').some(p=>p.status==='closed'&&p.start<=r.date&&p.end>=r.date))fail('手续费日期已结账',409);
+    const fee=recordFinance({...ctx,body:{date:r.date,type:'expense',category:'银行手续费',
+      account:s.account,amount:r.amountCents/100,note:'银行手续费 '+r.externalId}});
+    r.feeId=fee.id;
+    ids.push(fee.id);
   }
-  if(ids.length&&flows.reduce((n,f)=>n+uxStatementFlowCents(f),0)!==r.amountCents)fail('匹配金额与渠道金额不一致');
-  r.matches=ids;r.status=ids.length?'已勾对':'未匹配';r.checkedBy=ctx.user.id;s.version++;put('bankStatements',s);audit(ctx,'资金账单勾对',r.externalId+' '+ids.length+' 笔');return s;
+  bankMatching.allocate(ctx,s,r,ids,ctx.body.allocationCents);
+  r.status=ids.length?'已勾对':'未匹配';r.checkedBy=ctx.user.id;s.version++;put('bankStatements',s);audit(ctx,'资金账单勾对',r.externalId+' '+ids.length+' 笔');return s;
 }),{perm:'finance'});
 
 /* ================= Staged transfers and stocktake tasks ================= */

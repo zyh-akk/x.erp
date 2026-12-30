@@ -142,6 +142,39 @@ def run(base, api_only):
         page.click('#mOk')
         page.wait_for_selector('#agingJson')
         print('PASS: historical account diff, confirmation and aging dialog')
+        page.evaluate("closeModal()")
+        account=page.evaluate("db.accounts[0].id")
+        write('/api/finance',account=account,date='2025-02-04',type='income',amount=100,category='其他收入')
+        bank=write('/api/bank-statements',account=account,name='拆分及手续费验收',rows=[
+            dict(date='2025-02-04',externalId='demo-'+str(i),type=kind,amount=value)
+            for i,(kind,value) in enumerate([('income',40),('income',60),('expense',2.01)])])
+        page.reload()
+        page.wait_for_selector('#login',state='hidden')
+        page.evaluate("go('finance')")
+        page.get_by_role('button',name='资金账单勾对').first.click()
+        page.click('[data-bank-view]')
+        for i in range(3):
+            page.click(f'[data-bank-match="{i}"]')
+            if i<2:
+                page.check('[data-bank-flow]')
+                if i==0:
+                    page.fill('[data-allocate]','40')
+                else:
+                    assert float(page.input_value('[data-allocate]'))==60
+            else:
+                page.check('#uxCreateFee')
+            with page.expect_response(lambda r:r.url.endswith('/match') and r.request.method=='POST') as match:
+                page.click('#mOk')
+            assert match.value.ok,match.value.text()
+            page.wait_for_selector('#bankReport')
+        assert page.locator('#mask').inner_text().count('已勾对')==3
+        if os.getenv('XERP_SCREEN_DIR'):
+            os.makedirs(os.environ['XERP_SCREEN_DIR'],exist_ok=True)
+            page.screenshot(path=os.path.join(os.environ['XERP_SCREEN_DIR'],'bank.png'))
+        url='/api/bank-statements/'+bank['id']+'/reconciliation?from=2025-02-01&to=2025-02-28&bankOpening=0&bookOpening=0'
+        result=page.evaluate("url=>api('GET',url)",url)
+        assert result['reconciled'] and result['bookClosing']==result['bankClosing']==9799, result
+        print('PASS: bank split, fee and reconciliation 9799 cents')
         assert not errors, errors
         browser.close()
         print('PASS: login, production, MES, posted opening, close, archive download, restore, re-login and control totals')

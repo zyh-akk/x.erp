@@ -12,7 +12,7 @@
 |业务6|25|报表 · 改造分类与行次映射，支持来源下钻、上期数、累计数、版本锁定和未分类告警|src/accounting.js、src/index.html|tests/enterprise-close.test.mjs|部分，上期与累计仍待验|
 |业务7|26|结账 · 独立设计期间锁和损益结转。避免结转凭证把经营利润冲成零|待定位|待建|待验|
 |业务8|27|收付核销 · 增加开放项及分配流水。核销后可逆、按截止日重算账龄，与总账逐客户对平|src/open-items.js|enterprise-open-items.test.mjs|部分|
-|业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|src/server.js、src/index.html|enterprise-trade.test.mjs|余额调节 API 通过，手续费及拆配待补|
+|业务9|28|银行 · 加渠道唯一流水、拆分匹配、手续费和余额调节表。重复导入不增加余额|src/server.js、src/index.html|enterprise-trade.test.mjs|余额调节 API 通过，确认手续费和跨批次拆配通过，见增量验收|
 |业务10|29|固定资产 · 补按资产逐期计划、变动、处置损益、减值和追溯。折旧起算政策由财务确定|待定位|待建|待验|
 |业务11|30|外币 · 先冻结历史汇率，补汇兑损益和重估。未支持币种必须提示并阻断自动过账|待定位|待建|待验|
 |业务12|31|预算 · 补年度、期间、成本中心、科目控制。申请占用、订单承接、入账释放不能重复扣减|待定位|待建|待验|
@@ -113,7 +113,7 @@
 
 ## 第十六节追加场景
 
-场景名由用户本轮明确确认。以下执行映射不是缺失的原始 Prompt 逐字副本。已有子用例不能替代整场景验收。
+[原文第十六节](xERP-Original-21-Section-20261230.md) 已完整存档，具体输入、预期及数据库检查见 [TEST_MATRIX](TEST_MATRIX.md)。已有子用例不能替代整场景验收。
 
 |编号|来源|场景|实现入口|已知子测试|状态|
 |---|---|---|---|---|---|
@@ -124,6 +124,6 @@
 |K15|聊天|固定资产|server.js|enterprise-cases K04|处置待验|
 |K16|聊天|跨公司|portal.js|K07、K08 待补|待验|
 |K17|聊天|月结年结|accounting.js|enterprise-close|跨年待验|
-|K18|聊天|异常恢复|ledger-projection.js|enterprise-recovery、enterprise-durability|部分|
-|K19|聊天|历史迁移|server.js|b03-legacy-multiline-migration|部分|
-|K20|聊天|多用户并发|gap-features.js|enterprise-open-items.test.mjs|应收应付双用户抢核销通过，其他待验|
+|K18|聊天|异常恢复|ledger-projection.js|enterprise-recovery-process|PASSED 合成账套，见 RECOVERY|
+|K19|聊天|历史迁移|server.js|enterprise-recovery-process|PASSED 旧版往返，见 RECOVERY|
+|K20|聊天|多用户并发|gap-features.js|enterprise-concurrency.test.mjs|PASSED 两库四用户，见 CONCURRENCY|
