@@ -18,3 +18,5 @@
 
 基准 2cc9ac0e，52620794427 为旧提交历史失败。完整 21 节原文已保存，见 MASTER_PLAN、FEATURE_MATRIX、TEST_MATRIX、FINAL_ACCEPTANCE。P-A02/O-A03 已补拆配和确认手续费，K18、K19、K20 合成专项通过，D09 完成独立 PostgreSQL 总账投影隔离试验。下一步 P-A03/O-A04 折旧计划、处置及 P-A04 跨年、预算，并继续剩余矩阵。仅快进自有 main。用 git log -1 取得当前记录提交。
 本轮新增银行与恢复并发增量全量 Node 1605/1605，未跳过，见 ACCEPTANCE。
+
+CI-429-01 夹具修复后需按新提交核对远端全量，88d1bfe 的 1605/1605 仅为本地结果。

@@ -12,3 +12,9 @@
 |O-R09-EXT|正式客户端签名与实机验收|缺目标设备或正式签名环境|正式签名与实机 BLOCKED_EXTERNAL，源码兼容性检查另列|
 
 其余阶段的未覆盖项见 [功能矩阵](FEATURE_MATRIX.md)。已定位的历史失败与当时环境见 [基线](BASELINE.md)，不得沿用上一提交的历史失败覆盖同 SHA 的后续实测。
+
+### CI-429-01 · SQLite 夹具写锁竞争
+
+88d1bfe 的 [Node 任务](https://github.com/zyh-akk/x.erp/actions/runs/52712257808/job/163137154592) 在限流断言后清理失败。src/open-api.js 先结束响应，然后在 finally 写 open_calls。客户端收到响应时服务仍可能持有写锁，后台 tick 也会写库。未能从历史日志唯一确定持锁者。在独立 git archive 副本将 429 日志写入包在 BEGIN IMMEDIATE 与 COMMIT 中并延长 180 ms，复现 open-api-foundation.test.mjs:110:62、errcode 5。故障注入仅在临时副本。
+
+修复后通用连接只读。独立限流公司库在停服状态预置当前及下一分钟桶，重新启动并用两把同应用密钥检查 429、retryable、RATE_LIMITED 和 Retry-After 60。等待进程退出才删除桶，逐行核对删除计数及两条调用记录，最后删除临时目录。相同注入 11/11 通过。未调整服务、全局并发、锁等待或重试策略。

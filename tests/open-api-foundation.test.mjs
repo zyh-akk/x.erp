@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { start, fixture, open, headers, canonicalTarget, signingText, transportAllowed } from './helpers/open-api.mjs';
 let h, f, sql;
-before(async () => { h = await start(); f = await fixture(h); sql = new DatabaseSync(path.join(h.dir, 'erp.db')); });
+before(async () => { h = await start(); f = await fixture(h); sql = new DatabaseSync(path.join(h.dir, 'erp.db'), {readOnly:true}); });
 after(async () => { sql?.close(); await h?.close(); });
 const prefix = '/api/open/v1';
 
@@ -104,8 +104,45 @@ test('商品修改和删除都有单调递增变更游标；不暴露成本或�
   assert.equal(JSON.stringify(logs).includes(f.key.secret), false); assert.equal(JSON.stringify(logs).includes('signature'), false);
 });
 test('应用限流返回 429 和 Retry-After，不能被同应用轮换密钥绕过', async () => {
-  const bucket = 'app:' + f.app.id + ':' + Math.floor(Date.now() / 60000);
-  sql.prepare('INSERT INTO open_rate_limits(bucket,n,expires) VALUES (?,600,?) ON CONFLICT(bucket) DO UPDATE SET n=600').run(bucket, Date.now() + 120000);
-  const r = await open(h, f.key, 'GET', prefix + '/products'); assert.equal(r.status, 429); assert.equal(r.data.retryable, true);
-  sql.prepare('DELETE FROM open_rate_limits WHERE bucket=?').run(bucket);
+  // Isolate the quota fixture. The server writes open_calls after res.end(),
+  // so receipt of a response is not a safe barrier for a second SQLite writer.
+  const seed = await start();
+  const {dir} = seed;
+  let active = seed;
+  try {
+    const {app,key} = await fixture(seed);
+    const rotated = await seed.ok('POST', '/api/integrations/apps/' + app.id + '/keys', {});
+    await seed.close(false);
+    active = null;
+    const file = path.join(dir, 'erp.db');
+    const db = new DatabaseSync(file);
+    const now = Date.now(), minute = Math.floor(now / 60000);
+    // Cover a minute boundary during restart.
+    const buckets = [minute,minute+1].map(m=>'app:'+app.id+':'+m);
+    try {
+      const insert = db.prepare('INSERT INTO open_rate_limits(bucket,n,expires) VALUES (?,600,?) ON CONFLICT(bucket) DO UPDATE SET n=600,expires=excluded.expires');
+      for(const bucket of buckets)insert.run(bucket,now+180000);
+    } finally { db.close(); }
+    active = await start('server',{dir});
+    for(const credential of [key,rotated]){
+      const url = prefix + '/products';
+      const response = await fetch(active.base+url,{headers:headers(credential,'GET',url)});
+      const r = {status:response.status,data:await response.json()};
+      assert.equal(r.status, 429);
+      assert.equal(r.data.retryable, true);
+      assert.equal(r.data.code,'RATE_LIMITED');
+      assert.equal(response.headers.get('retry-after'),'60');
+    }
+    await active.close(false);
+    active = null;
+    const cleanup = new DatabaseSync(file);
+    try {
+      const remove = cleanup.prepare('DELETE FROM open_rate_limits WHERE bucket=?');
+      for(const bucket of buckets)assert.equal(remove.run(bucket).changes,1);
+      assert.equal(cleanup.prepare('SELECT count(*) AS n FROM open_calls WHERE status=429').get().n,2);
+    } finally { cleanup.close(); }
+  } finally {
+    if(active)await active.close(false);
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
 });

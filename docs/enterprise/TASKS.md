@@ -127,3 +127,5 @@
 |K18|聊天|异常恢复|ledger-projection.js|enterprise-recovery-process|PASSED 合成账套，见 RECOVERY|
 |K19|聊天|历史迁移|server.js|enterprise-recovery-process|PASSED 旧版往返，见 RECOVERY|
 |K20|聊天|多用户并发|gap-features.js|enterprise-concurrency.test.mjs|PASSED 两库四用户，见 CONCURRENCY|
+
+CI-429-01 | S0/B02 | tests/open-api-foundation.test.mjs | 夹具停服写入与清理 | 故障注入通过，远端全量见 ACCEPTANCE.md

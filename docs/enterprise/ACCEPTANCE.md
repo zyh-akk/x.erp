@@ -75,3 +75,6 @@ A02 增量执行 node --test --test-concurrency=4 tests/{enterprise-*,audit-v218
 - [PostgreSQL 16.16](POSTGRES.md) 独立总账投影 1/1。[K18 和 K19](RECOVERY.md) 关联 16/16。[K20](CONCURRENCY.md) 两个独立公司库关联 14/14。专项相互重叠，不相加。
 - 首轮全量 1604 项，1595 通过、7 失败、2 跳过。补 .dockerignore 与三语词库，调用 JDK 21 内置 jdk.compiler/com.sun.tools.javac.Main 还原缺少的 javac 命令。Java 与隔离打包重测 20/20。Docker 本机无守护进程，镜像构建需核对同提交 Actions。
 - 用 git checkout-index 导出独立干净目录，Git 历史仅供旧版本提取，Node 24.24.0、TZ=Asia/Shanghai、--test-concurrency=6 --test-timeout=180000 重跑 tests/*.test.mjs，含 K20 在内 1605/1605，0 失败、0 跳过，138751.885145 ms。该轮不含后续资产计划变更。
+
+- CI-429-01 见 ISSUES.md。88d1bfe 远端 Node 为 1604/1605，1 失败，0 跳过。本地通过不覆盖远端失败。该提交 Docker 52712257765 和浏览器 52712257745 成功。
+- CI-429-01 干净归档复测 Node 24.24.0、TZ=Asia/Shanghai、--test-concurrency=6 --test-timeout=180000：1605 项全部通过、失败 0、跳过 0，129920.004944 ms。未包含下一批资产及 MRP 增量。
